@@ -1,5 +1,5 @@
 {% from '_icones.html' import icone as ico %}
-{% set modulo_arr = pagina in ['arranchamento', 'qdaa'] %}
+{% set modulo_arr = pagina in ['arranchamento', 'qdaa', 'cardapio'] %}
 <header class="topbar">
     <a href="{{ '/arranchamento' if modulo_arr else '/' }}" class="brand" title="Ir para o início">
         <img class="logo-img" src="{{ url_for('static', filename='img/logistica.png') }}" alt="" width="70" height="36">
@@ -16,6 +16,7 @@
     <nav class="topbar-nav" id="navPrincipal" aria-label="Navegação principal">
         {% if modulo_arr %}
         <a href="/arranchamento" class="nav-link {{ 'active' if pagina == 'arranchamento' }}" {% if pagina == 'arranchamento' %}aria-current="page"{% endif %}>{{ ico('tools-kitchen-2') }}Arranchamento</a>
+        <a href="/cardapio" class="nav-link {{ 'active' if pagina == 'cardapio' }}" {% if pagina == 'cardapio' %}aria-current="page"{% endif %}>{{ ico('tools-kitchen-2') }}Cardápio</a>
         <a href="/qdaa" class="nav-link {{ 'active' if pagina == 'qdaa' }}" {% if pagina == 'qdaa' %}aria-current="page"{% endif %}>{{ ico('file-spreadsheet') }}QDAA</a>
         {% else %}
         <a href="/" class="nav-link {{ 'active' if pagina == 'dashboard' }}" {% if pagina == 'dashboard' %}aria-current="page"{% endif %}>{{ ico('home') }}Painel</a>

@@ -1,0 +1,55 @@
+{% from '_rel_macros.html' import cabecalho, rodape, assina, barra %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cardápio semanal</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='relatorio.css') }}">
+    <style>
+        @page { size: A4 landscape; margin: 0; }
+        .card-tab { width: 100%; border-collapse: collapse; font-size: 9.5px; line-height: 1.15; }
+        .card-tab th, .card-tab td { border: 1px solid #b9c2d6; padding: .95mm 1.2mm; text-align: center; vertical-align: middle; }
+        .card-tab thead th { background: #1a3373; color: #fff; font-size: 9.5px; }
+        .card-tab thead th small { font-weight: 400; display: block; }
+        .card-tab .ref { background: #eef1f8; color: #1a3373; font-weight: 700; width: 17mm; }
+        .card-tab .cat { background: #f6f8fc; font-weight: 700; text-align: left; width: 26mm; color: #1a3373; }
+        .card-tab tbody tr:nth-child(even) td { background: #fafbfd; }
+        .visto { display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 1mm; }
+        .obs { font-size: 8.5px; font-weight: 700; margin: 1.5mm 0 0; }
+        .folha.paisagem .assina { margin-top: 5mm; }
+        .folha.paisagem .corpo .tit { margin-bottom: 0; } .folha.paisagem .sub { margin: 0 0 1.5mm; }
+    </style>
+</head>
+<body class="rel">
+{{ barra(voltar, None) }}
+{% for sem in semanas %}
+<section class="folha paisagem">
+    {{ cabecalho() }}
+    <div class="corpo">
+        <p class="tit">CARDÁPIO SEMANAL</p>
+        <p class="sub curto">{{ sem.dias[0].data[8:10] }}/{{ sem.dias[0].data[5:7] }}/{{ sem.dias[0].data[:4] }} a {{ sem.dias[6].data[8:10] }}/{{ sem.dias[6].data[5:7] }}/{{ sem.dias[6].data[:4] }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
+        <table class="card-tab">
+            <thead><tr><th>Refeições</th><th>Composição</th>{% for d in sem.dias %}<th>{{ d.semana }}<small>{{ d.dia }}</small></th>{% endfor %}</tr></thead>
+            <tbody>
+            {% for ref_nome, ref, cats in estrutura %}
+                {% set total = cats|sum(attribute='1') %}
+                {% set ns = namespace(primeiro=true) %}
+                {% for cat_nome, n, cat in cats %}{% for i in range(1, n + 1) %}
+                <tr>
+                    {% if ns.primeiro %}<td class="ref" rowspan="{{ total }}">{{ ref_nome }}</td>{% set ns.primeiro = false %}{% endif %}
+                    {% if i == 1 %}<td class="cat" rowspan="{{ n }}">{{ cat_nome }}</td>{% endif %}
+                    {% for d in sem.dias %}{% set v = d.valores[ref ~ '.' ~ cat ~ '.' ~ i] %}<td>{{ v if v else '-' }}</td>{% endfor %}
+                </tr>
+                {% endfor %}{% endfor %}
+            {% endfor %}
+            </tbody>
+        </table>
+        <p class="obs">OBS: {{ obs }}</p>
+        {{ assina([('Visto', 'Fiscal Administrativo'), (sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador')]) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endfor %}
+</body>
+</html>

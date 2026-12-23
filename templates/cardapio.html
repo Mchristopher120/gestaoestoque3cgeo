@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% set pagina = 'cardapio' %}
+{% block titulo %}Cardápio{% endblock %}
+{% block conteudo %}
+        <div class="page-head">
+            <div>
+                <h2 class="page-title">Cardápio semanal</h2>
+                <p class="page-sub">Preencha a semana (segunda a domingo) e imprima no modelo do setor</p>
+            </div>
+            <div class="detail-actions">
+                <a class="btn btn-secondary btn-sm" id="lnkMes" href="#" target="_blank" rel="noopener">{{ ico('printer') }} Imprimir o mês</a>
+                <a class="btn btn-primary btn-sm" id="lnkSemana" href="#" target="_blank" rel="noopener">{{ ico('printer') }} Imprimir a semana</a>
+            </div>
+        </div>
+        <section class="card">
+            <div class="toolbar arr-dia">
+                <button class="btn btn-secondary btn-sm" id="semAnt" aria-label="Semana anterior">{{ ico('chevron-left') }}</button>
+                <input type="date" id="cData" class="input" aria-label="Qualquer dia da semana">
+                <button class="btn btn-secondary btn-sm" id="semProx" aria-label="Próxima semana">{{ ico('chevron-right') }}</button>
+                <span class="arr-semana" id="cRotulo"></span>
+                <span class="spacer"></span>
+                <button class="btn btn-secondary btn-sm" id="btnCopiar">Copiar da semana anterior</button>
+                <button class="btn btn-primary btn-sm" id="btnSalvarCard">{{ ico('device-floppy') }} Salvar</button>
+            </div>
+            <div class="table-wrap">
+                <table class="tbl-card" id="tblCard">
+                    <thead><tr><th class="l">Refeição / item</th><th id="h0"></th><th id="h1"></th><th id="h2"></th><th id="h3"></th><th id="h4"></th><th id="h5"></th><th id="h6"></th></tr></thead>
+                    <tbody>
+                    {% for ref_nome, ref, cats in estrutura %}
+                        <tr class="grp"><th colspan="8">{{ ref_nome }}</th></tr>
+                        {% for cat_nome, n, cat in cats %}{% for i in range(1, n + 1) %}
+                        <tr><th class="l" scope="row">{{ cat_nome }}{% if n > 1 %} <span class="muted">{{ i }}</span>{% endif %}</th>
+                            {% for d in range(7) %}<td><input class="input" data-d="{{ d }}" data-slot="{{ ref }}.{{ cat }}.{{ i }}" maxlength="120" aria-label="{{ cat_nome }} {{ i }}, dia {{ d + 1 }}"></td>{% endfor %}</tr>
+                        {% endfor %}{% endfor %}
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted small">Deixe em branco o que não houver; na impressão aparece “-”.</p>
+        </section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='cardapio.js') }}"></script>{% endblock %}

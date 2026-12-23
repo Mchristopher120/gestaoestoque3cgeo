@@ -179,6 +179,10 @@ SCHEMA = [
         hto INTEGER DEFAULT 0, civis INTEGER DEFAULT 0, cafe INTEGER DEFAULT 0, almoco INTEGER DEFAULT 0,
         jantar INTEGER DEFAULT 0, ceia INTEGER DEFAULT 0)""",
     "CREATE UNIQUE INDEX IF NOT EXISTS ux_qdaa_outras ON qdaa_outras_om(data)",
+    # Cardápio semanal (cadastro e impressão; independente dos mapas)
+    f"""CREATE TABLE IF NOT EXISTS cardapio (
+        id {PK}, data TEXT NOT NULL, slot TEXT NOT NULL, valor TEXT)""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ux_cardapio ON cardapio(data, slot)",
     f"""CREATE TABLE IF NOT EXISTS login_falhas (
         id {PK}, ip TEXT, quando TEXT)""",
     f"""CREATE TABLE IF NOT EXISTS config (
@@ -2475,6 +2479,109 @@ def qdaa_estoque_rel():
         q["fichas"] = [f for f in q["fichas"] if f["g"]["id"] == int(request.args["genero"])]
     return render_template("qdaa_estoque.html", q=q, docs=pedidos, guias=guias_do_mes(db, q["datas"]), om=om_cfg(db),
                            sig=ler_assinaturas(db), emitido=data_extenso(hoje()), gerado=_gerado(), consolidado=data_extenso(hoje()))
+
+
+
+# ============================================================================
+# Cardápio semanal (cadastro e impressão)
+# ============================================================================
+# (refeição, [(categoria, nº de linhas, chave)])
+CARDAPIO_ESTRUTURA = [
+    ("CAFÉ DA MANHÃ", "cafe", [("Café", 1, "cafe"), ("Laticínios", 1, "laticinios"), ("Panificados", 1, "paes"),
+                               ("Raízes", 1, "raizes"), ("Complemento", 1, "compl"), ("Frios", 1, "frios"), ("Frutas", 1, "frutas")]),
+    ("ALMOÇO / JANTAR", "aj", [("Prato base", 3, "base"), ("Proteína", 2, "proteina"), ("Guarnição", 2, "guarnicao"),
+                               ("Salada", 2, "salada"), ("Sobremesa", 1, "sobremesa"), ("Complemento", 2, "compl"), ("Suco", 1, "suco")]),
+    ("CEIA", "ceia", [("Café", 1, "cafe"), ("Prato principal", 1, "principal"), ("Complemento", 3, "compl"), ("Suco", 1, "suco")]),
+]
+CARDAPIO_PADRAO = {"cafe.cafe.1": "Café", "ceia.cafe.1": "Café"}
+CARDAPIO_OBS = "NA FALTA DE ALGUM PRODUTO, ESTE CARDÁPIO PODERÁ SOFRER ALTERAÇÕES."
+
+
+def segunda_da_semana(data):
+    d = date.fromisoformat(valida_dia(data))
+    return (d - timedelta(days=d.weekday())).isoformat()
+
+
+def slots_cardapio():
+    return [f"{ref}.{cat}.{i}" for _, ref, cats in CARDAPIO_ESTRUTURA for _, n, cat in cats for i in range(1, n + 1)]
+
+
+def cardapio_semana(db, segunda):
+    ini = date.fromisoformat(segunda)
+    datas = [(ini + timedelta(days=i)).isoformat() for i in range(7)]
+    vals = {}
+    for r in db.execute("SELECT data, slot, valor FROM cardapio WHERE data >= ? AND data <= ?", (datas[0], datas[-1])).fetchall():
+        vals[(r["data"], r["slot"])] = r["valor"] or ""
+    dias = [{"data": d, "dia": d[8:10] + "/" + d[5:7], "semana": DIAS_SEMANA[date.fromisoformat(d).weekday()].capitalize(),
+             "valores": {sl: vals.get((d, sl), "") for sl in slots_cardapio()}} for d in datas]
+    return {"segunda": segunda, "dias": dias, "preenchida": bool(vals)}
+
+
+@app.route("/cardapio")
+def pag_cardapio():
+    return render_template("cardapio.html", estrutura=CARDAPIO_ESTRUTURA)
+
+
+@app.route("/api/cardapio")
+def api_cardapio():
+    try:
+        seg = segunda_da_semana(request.args.get("data") or hoje())
+    except ValueError as e:
+        return erro(str(e))
+    return jsonify({"ok": True, **cardapio_semana(get_db(), seg)})
+
+
+@app.route("/api/cardapio", methods=["PUT"])
+def api_cardapio_salvar():
+    body = request.get_json(silent=True) or {}
+    try:
+        seg = segunda_da_semana(body.get("data"))
+    except ValueError as e:
+        return erro(str(e))
+    dias = body.get("dias")
+    validos = set(slots_cardapio())
+    datas = {(date.fromisoformat(seg) + timedelta(days=i)).isoformat() for i in range(7)}
+    if not isinstance(dias, dict):
+        return erro("Dados inválidos.")
+    db = get_db()
+    try:
+        db.execute("DELETE FROM cardapio WHERE data >= ? AND data <= ?", (min(datas), max(datas)))
+        for d, vs in dias.items():
+            if d not in datas or not isinstance(vs, dict):
+                continue
+            for sl, v in vs.items():
+                v = txt(v)[:120] if v is not None else ""
+                if sl in validos and v:
+                    db.execute("INSERT INTO cardapio (data, slot, valor) VALUES (?, ?, ?)", (d, sl, v))
+        registrar_arr(db, "EDITAR", "cardapio", None, None, f"Cardápio da semana de {data_extenso(seg)}")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return jsonify({"ok": True, **cardapio_semana(db, seg)})
+
+
+@app.route("/cardapio/imprimir")
+def cardapio_imprimir():
+    db = get_db()
+    try:
+        if request.args.get("mes"):
+            mes = mes_ok(request.args["mes"])
+            primeiro = date.fromisoformat(mes + "-01")
+            ult = (primeiro.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+            segs, d = [], date.fromisoformat(segunda_da_semana(primeiro.isoformat()))
+            while d <= ult:
+                segs.append(d.isoformat()); d += timedelta(days=7)
+        else:
+            segs = [segunda_da_semana(request.args.get("data") or hoje())]
+    except ValueError as e:
+        return str(e), 400
+    semanas = [cardapio_semana(db, sg) for sg in segs]
+    if request.args.get("mes"):
+        semanas = [w for w in semanas if w["preenchida"]] or semanas[:1]
+    return render_template("cardapio_imprimir.html", estrutura=CARDAPIO_ESTRUTURA, semanas=semanas, obs=CARDAPIO_OBS,
+                           sig=ler_assinaturas(db), gerado=_gerado(),
+                           voltar="/cardapio?data=" + semanas[0]["segunda"])
 
 
 # O banco é criado/migrado ao iniciar (também no Vercel, a cada cold start).
