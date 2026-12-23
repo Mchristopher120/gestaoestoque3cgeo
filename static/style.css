@@ -1153,3 +1153,24 @@ a.kpi:focus-visible, .btn:focus-visible { outline: 3px solid var(--primary); out
 .tbl-mes thead th:first-child, .tbl-mes tbody td:first-child { padding-left: 14px; }
 #arrObs { max-width: 520px; display: block; margin-top: 4px; }
 .arr-semana::first-letter { text-transform: uppercase; }
+
+/* ---- Arranchamento: acabamento ---- */
+.btn[hidden] { display: none; }
+.tbl-arr tbody th, .tbl-mes tbody th {
+    text-align: left; padding: 10px 14px; font-size: 14px; font-weight: 600; color: var(--text);
+    border-bottom: 1px solid var(--border); vertical-align: middle; background: transparent;
+}
+.tbl-arr tbody tr:last-child th, .tbl-arr tbody tr:last-child td { border-bottom: none; }
+.tbl-arr thead th:first-child { text-align: left; padding-left: 14px; }
+.tbl-arr tbody th, .tbl-arr tfoot th { padding-left: 14px; }
+.tbl-arr .input-qtde { font-size: 15px; font-weight: 600; padding: 8px 10px; }
+.tbl-arr tfoot th { font-size: 14px; font-weight: 700; text-align: left; color: var(--text); }
+.tbl-arr tfoot td { font-size: 15px; }
+.arr-label, .arr-campos label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 5px; }
+.arr-campos label { margin-top: 0; }
+.arr-campos > div { display: flex; flex-direction: column; gap: 5px; }
+#arrObs { width: 100%; max-width: 520px; }
+.arr-campos .input, .arr-dia .input { font-size: 14px; }
+.arr-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin-top: 14px; }
+@media (max-width: 640px) { .arr-campos { grid-template-columns: 1fr; } }
+.arr-campos input { width: 100%; }
