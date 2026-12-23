@@ -2584,6 +2584,136 @@ def cardapio_imprimir():
                            voltar="/cardapio?data=" + semanas[0]["segunda"])
 
 
+
+# ----------------------------------------------------------------------------
+# Mapas de gêneros a partir do cardápio
+# ----------------------------------------------------------------------------
+# palavra no cardápio -> nome do gênero (comparação sem acento e sem maiúsculas; vale o 1º que casar)
+CARD_REGRAS = [
+    ("filé de peito", "Filé de peito"), ("file de peito", "Filé de peito"), ("peito", "Peito de Frango"),
+    ("sobrecoxa", "Sobrecoxa / Coxa da asa"), ("coxa", "Sobrecoxa / Coxa da asa"),
+    ("contra", "Contra Filé"), ("alcatra", "Alcatra"), ("maminha", "Maminha"), ("patinho", "Patinho"),
+    ("coxão duro", "Coxão Duro"), ("coxao duro", "Coxão Duro"), ("coxão mole", "Coxão Mole"), ("coxao mole", "Coxão Mole"),
+    ("acém", "Acém"), ("acem", "Acém"), ("paleta", "Paleta"), ("lagarto", "Lagarto"),
+    ("pernil", "Carne suína (pernil / lombo)"), ("lombo", "Carne suína (pernil / lombo)"), ("bisteca", "Bisteca suína"),
+    ("pargo", "Peixe pargo"), ("tilápia", "Filé de Tilápia"), ("tilapia", "Filé de Tilápia"), ("guaiub", "Peixe guiaubo"), ("guiaub", "Peixe guiaubo"),
+    ("feijão preto", "Feijão Preto"), ("feijao preto", "Feijão Preto"), ("preto", "Feijão Preto"),
+    ("feijão", "Feijão Cores"), ("feijao", "Feijão Cores"),
+    ("espaguete", "Macarrão espaguete"), ("penne", "Macarrão Penne"), ("parafuso", "Macarrão parafuso"), ("talharim", "Macarrão Talharim"),
+    ("macarrão", "Macarrão espaguete"), ("macarrao", "Macarrão espaguete"),
+    ("arroz", "Arroz"), ("margarina", "Margarina vegetal"), ("leite em pó", "Leite em pó"), ("leite em po", "Leite em pó"),
+    ("mortadela", "MORTADELA"), ("ovo", "OVOS DE GALINHA"), ("mussarela", "QUEIJO MUSSARELA"), ("queijo", "QUEIJO MUSSARELA"),
+    ("requeijão", "REQUEIJÃO CREMOSO"), ("requeijao", "REQUEIJÃO CREMOSO"), ("apresuntado", "APRESUNTADO"),
+    ("linguiça", "LINGUIÇA CALABRESA"), ("linguica", "LINGUIÇA CALABRESA"), ("salsicha", "SALSICHA"), ("cachorro", "SALSICHA"),
+    ("inhame", "INHAME /CARÁ"), ("cará", "INHAME /CARÁ"), ("aipim", "MANDIOCA OU AIPIM"), ("mandioca", "MANDIOCA OU AIPIM"),
+    ("batata-doce", "BATATA-DOCE"), ("batata doce", "BATATA-DOCE"), ("alface", "ALFACE"), ("tomate", "TOMATE IN NATURA"),
+    ("cebola", "CEBOLA"), ("cenoura", "CENOURA"), ("pepino", "PEPINO"), ("repolho", "REPOLHO"), ("chucrute", "REPOLHO"),
+    ("beterraba", "BETERRABA"), ("pimentão", "PIMENTÃO"), ("pimentao", "PIMENTÃO"), ("limão", "LIMÃO"), ("limao", "LIMÃO"),
+    ("vinagrete", "TOMATE IN NATURA"), ("maionese", "MAIONESE"), ("mamão", "MAMÃO"), ("mamao", "MAMÃO"), ("melancia", "MELANCIA"),
+    ("melão", "MELÃO"), ("melao", "MELÃO"), ("goiaba", "GOIABA"), ("creme de leite", "CREME DE LEITE"), ("leite condensado", "LEITE CONDENSADO"),
+    ("flocos", "FLOCOS DE MILHO"), ("polpa", "POLPA DE FRUTA"),
+]
+CARD_IGNORAR = {"-", "", "cafe", "café", "cuscuz", "frutas", "salada simples", "salada regional", "torrada", "farofa de cuscuz"}
+
+
+def _meals_do_slot(slot):
+    ref = slot.split(".")[0]
+    return {"cafe": "C", "aj": "A,J", "ceia": "E"}[ref]
+
+
+def sugestao_cardapio(db, data):
+    """Gêneros e refeições deduzidos do cardápio do dia. Devolve ({nome_do_gênero: {refeições}}, [textos sem gênero])."""
+    import unicodedata
+    usados, sem = {}, []
+    rows = db.execute("SELECT slot, valor FROM cardapio WHERE data = ?", (data,)).fetchall()
+    if not rows:
+        return None, []
+
+    def add(nome, meals):
+        usados.setdefault(nome, set()).update(meals.split(","))
+
+    for r in rows:
+        slot, valor = r["slot"], (r["valor"] or "").strip()
+        meals = _meals_do_slot(slot)
+        # Café e açúcar acompanham o café e o suco
+        if slot in ("cafe.cafe.1", "ceia.cafe.1") and valor.lower().strip(" -"):
+            add("Café moído", meals); add("Açúcar", meals)
+        if slot.endswith(".suco.1") and valor.strip(" -"):
+            add("Açúcar", meals)
+        for parte in [x.strip() for x in valor.replace(",", "/").replace(" e ", "/").split("/")]:
+            baixo = parte.lower()
+            if baixo in CARD_IGNORAR:
+                continue
+            achou = next((g for k, g in CARD_REGRAS if k in baixo), None)
+            if achou:
+                add(achou, meals)
+            elif baixo.strip(" -") and baixo not in sem:
+                sem.append(baixo)
+    return usados, sem
+
+
+def aplicar_cardapio_dia(db, data):
+    """Grava no mapa do dia os gêneros do cardápio (substitui as marcações do dia). Devolve (nº de gêneros, sem gênero)."""
+    usados, sem = sugestao_cardapio(db, data)
+    if usados is None:
+        return None, []
+    d, _ = arr_do_dia(db, data)
+    tot = tot_com_outras(arr_totais(d), outras_om_do_dia(db, data))
+    db.execute("DELETE FROM qdaa_dia WHERE data = ?", (data,))
+    n = 0
+    for g in db.execute("SELECT * FROM qdaa_generos WHERE ativo = 1").fetchall():
+        ms = usados.get(g["nome"])
+        if not ms:
+            continue
+        refs = ",".join(m for m in ("C", "A", "J", "E") if m in ms)
+        ef = ef_das_refeicoes(refs, tot)
+        forn = round((g["per_capita"] or 0) * ef, 4)
+        db.execute("INSERT INTO qdaa_dia (data, genero_id, fornecido, ef_alim, refeicoes) VALUES (?, ?, ?, NULL, ?)",
+                   (data, g["id"], forn, None if refs == refeicoes_str(g["regra"]) else refs))
+        n += 1
+    return n, sem
+
+
+@app.route("/api/qdaa/cardapio")
+def api_qdaa_cardapio():
+    """Sugestão para o dia (não grava): quais gêneros e em quais refeições."""
+    try:
+        data = valida_dia(request.args.get("data") or hoje())
+    except ValueError as e:
+        return erro(str(e))
+    db = get_db()
+    usados, sem = sugestao_cardapio(db, data)
+    if usados is None:
+        return jsonify({"ok": True, "tem_cardapio": False, "itens": [], "sem_genero": []})
+    por_nome = {g["nome"]: g["id"] for g in db.execute("SELECT id, nome FROM qdaa_generos WHERE ativo = 1").fetchall()}
+    itens = [{"id": por_nome[n], "refeicoes": ",".join(m for m in ("C", "A", "J", "E") if m in ms)} for n, ms in usados.items() if n in por_nome]
+    return jsonify({"ok": True, "tem_cardapio": True, "itens": itens, "sem_genero": sem})
+
+
+@app.route("/api/qdaa/cardapio/aplicar", methods=["POST"])
+def api_qdaa_cardapio_aplicar():
+    """Aplica o cardápio aos mapas de todos os dias do mês que tenham cardápio."""
+    body = request.get_json(silent=True) or {}
+    try:
+        mes = mes_ok(body.get("mes") or hoje()[:7])
+    except ValueError as e:
+        return erro(str(e))
+    db = get_db()
+    dias, sem_todos = 0, []
+    try:
+        for dt_ in datas_do_mes(mes):
+            n, sem = aplicar_cardapio_dia(db, dt_)
+            if n is not None:
+                dias += 1
+                sem_todos += [x for x in sem if x not in sem_todos]
+        registrar_arr(db, "EDITAR", "qdaa", None, None, f"Mapas de {rotulo_mes(mes)} preenchidos pelo cardápio ({dias} dia(s))")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return jsonify({"ok": True, "dias": dias, "sem_genero": sem_todos})
+
+
 # O banco é criado/migrado ao iniciar (também no Vercel, a cada cold start).
 try:
     init_db()

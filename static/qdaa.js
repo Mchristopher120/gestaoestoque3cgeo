@@ -390,3 +390,31 @@ $('btnSalvarOutras').addEventListener('click', async () => {
         carregarDia(Q.data);
     } catch (err) { showToast(err.message, 'error'); }
 });
+
+// ---------- cardápio -> mapas
+$('btnCardapio').addEventListener('click', async () => {
+    try {
+        const r = await fetchJSON(`/api/qdaa/cardapio?data=${Q.data}`);
+        if (!r.tem_cardapio) { showToast('Não há cardápio preenchido para este dia.', 'error'); return; }
+        const por = new Map(r.itens.map(i => [i.id, i.refeicoes]));
+        [...Q.dados.subs, ...Q.dados.qr].forEach(g => {
+            if (por.has(g.id)) {
+                g.refeicoes = por.get(g.id); g.ef_calc = efRef(g.refeicoes); g.ef_editado = false; g.ef_alim = g.ef_calc;
+                g.qnt_cal = Math.round((g.per_capita || 0) * g.ef_alim * 10000) / 10000; g.fornecido = g.qnt_cal;
+            } else { g.fornecido = null; }
+        });
+        Q.sujo = true; desenhar();
+        showToast(`${r.itens.length} gênero(s) marcados pelo cardápio. Confira e clique em Salvar.` + (r.sem_genero.length ? ` Sem gênero cadastrado: ${r.sem_genero.join(', ')}.` : ''), 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+});
+$('btnCardapioMes').addEventListener('click', async () => {
+    const mes = Q.data.slice(0, 7);
+    if (!confirm('Preencher os mapas de todos os dias deste mês que têm cardápio? As marcações desses dias serão substituídas.')) return;
+    try {
+        const r = await enviarJSON('/api/qdaa/cardapio/aplicar', 'POST', { mes });
+        if (!r.ok) { showToast(r.error, 'error'); return; }
+        Q.sujo = false;
+        showToast(`${r.dias} dia(s) preenchidos pelo cardápio.` + (r.sem_genero.length ? ` Sem gênero cadastrado: ${r.sem_genero.join(', ')}.` : ''), 'success');
+        carregarDia(Q.data);
+    } catch (err) { showToast(err.message, 'error'); }
+});
