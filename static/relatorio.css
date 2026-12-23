@@ -57,3 +57,46 @@ table.rt.mes th, table.rt.mes td { padding: 1px 3px; }
 .folha.paisagem .assina { margin-top: 8mm; }
 .folha.paisagem .assina .linha, .folha.paisagem .assina .fn { font-size: 10.5px; }
 @media print { .folha.paisagem { padding: 7mm 10mm; } }
+
+/* ===== Padrão visual dos documentos do 3º CGEO ===== */
+:root { --navy: #1b2f6b; --ouro: #c9a84c; --fundo-claro: #f4f6fb; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.folha { padding: 0; display: flex; flex-direction: column; }
+.folha.paisagem { padding: 0; }
+.banner { background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 5mm 12mm; min-height: 26mm; }
+.banner .brasao { height: 20mm; width: auto; }
+.banner .ornam { height: 12mm; width: auto; opacity: .95; }
+.banner-txt { text-align: center; flex: 1; }
+.banner-txt small { display: block; font-size: 10px; letter-spacing: 1px; color: #c8d2ee; font-weight: 700; }
+.banner-txt strong { display: block; font-size: 19px; letter-spacing: .3px; }
+.filete { height: 2.2mm; background: var(--ouro); }
+.corpo { padding: 8mm 14mm 6mm; flex: 1; }
+.folha.paisagem .corpo { padding: 3mm 10mm 2mm; }
+.tit { text-align: center; color: var(--navy); font-weight: 700; font-size: 15px; margin: 4mm 0 2mm; letter-spacing: .3px; }
+.destaque { text-align: center; color: #000; font-weight: 800; font-size: 25px; margin: 1mm 0; letter-spacing: -.3px; }
+.sub { text-align: center; color: #555; font-weight: 700; font-size: 12px; margin: 2mm 0 7mm; letter-spacing: .3px; }
+h2.secao { color: var(--navy); font-size: 13px; letter-spacing: .3px; margin: 0 0 2mm; padding-bottom: 1.5mm; border-bottom: 1.6mm solid var(--ouro); border-bottom-width: 2px; }
+table.rt { border: 1px solid var(--navy); }
+table.rt th, table.rt td { border: 1px solid #c9ccd6; padding: 6px 10px; }
+table.rt thead th { background: var(--navy); color: #fff; border-color: var(--navy); font-size: 10.5px; }
+table.rt tfoot th, table.rt tfoot td { background: #e9edf7; color: var(--navy); border-top: 1.5px solid var(--navy); }
+table.rt td.tot { background: var(--fundo-claro); color: var(--navy); }
+.obs { border-left-color: var(--ouro); background: var(--fundo-claro); }
+.rodape { margin: 0 14mm 8mm; padding-top: 2.5mm; border-top: 1px solid #222; text-align: center; font-size: 9.5px; color: #666; }
+.folha.paisagem .rodape { margin: 0 10mm 4mm; padding-top: 1mm; font-size: 8.5px; }
+.folha.paisagem .banner { min-height: 0; padding: 2.5mm 10mm; }
+.folha.paisagem .banner .brasao { height: 12mm; }
+.folha.paisagem .banner .ornam { height: 7mm; }
+.folha.paisagem .banner-txt strong { font-size: 14px; }
+.folha.paisagem .banner-txt small { font-size: 8.5px; }
+.folha.paisagem .filete { height: 1.4mm; }
+.folha.paisagem .tit { margin: 1mm 0; font-size: 13px; }
+.folha.paisagem .sub { margin: 0 0 1.5mm; font-size: 10px; }
+table.rt.mes thead th { font-size: 8.5px; }
+.assina .linha { border-top-color: var(--navy); }
+.assina .fn { color: var(--navy); font-weight: 700; }
+@media print { .folha { min-height: 297mm; } .folha.paisagem { min-height: 210mm; } }
+@media print { .folha.paisagem { min-height: 0; height: 209mm; overflow: hidden; } .folha { page-break-inside: avoid; } }
+table.rt.mes th, table.rt.mes td { padding: 0.6px 3px; }
+.folha.paisagem .assina { margin-top: 5mm; }
+.folha.paisagem .local { margin-top: 2mm; }

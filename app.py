@@ -1132,7 +1132,7 @@ def pag_arranchamento_relatorio():
         if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", mes):
             return "Mês inválido.", 400
         return render_template("arranchamento_relatorio.html", modo="mes", rel=arr_mes(db, mes), sig=sig,
-                               refeicoes=REFEICOES, categorias=CATEGORIAS, emitido=data_extenso(hoje()))
+                               refeicoes=REFEICOES, categorias=CATEGORIAS, emitido=data_extenso(hoje()), gerado=agora()[8:10] + "/" + agora()[5:7] + "/" + agora()[:4] + " " + agora()[11:16])
     try:
         data = valida_dia(request.args.get("data") or hoje())
     except ValueError:
@@ -1140,7 +1140,7 @@ def pag_arranchamento_relatorio():
     d, existe = arr_do_dia(db, data)
     return render_template("arranchamento_relatorio.html", modo="dia", reg=d, existe=existe, tot=arr_totais(d),
                            data_ext=data_extenso(data), semana=DIAS_SEMANA[date.fromisoformat(data).weekday()],
-                           sig=sig, refeicoes=REFEICOES, categorias=CATEGORIAS, emitido=data_extenso(hoje()))
+                           sig=sig, refeicoes=REFEICOES, categorias=CATEGORIAS, emitido=data_extenso(hoje()), gerado=agora()[8:10] + "/" + agora()[5:7] + "/" + agora()[:4] + " " + agora()[11:16])
 
 
 # ============================================================================

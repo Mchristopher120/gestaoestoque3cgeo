@@ -9,12 +9,18 @@
 </head>
 <body class="rel">
 {% macro cabecalho() %}
-    <div class="cab">
-        <p>Ministério da Defesa</p>
-        <p>Exército Brasileiro</p>
-        <p>3º Centro de Geoinformação</p>
-        <p class="leve">Setor de Aprovisionamento</p>
-    </div>
+    <header class="banner">
+        <img class="brasao" src="{{ url_for('static', filename='img/3cgeo.png') }}" alt="">
+        <div class="banner-txt">
+            <small>EXÉRCITO BRASILEIRO</small>
+            <strong>3º CENTRO DE GEOINFORMAÇÃO</strong>
+        </div>
+        <img class="ornam" src="{{ url_for('static', filename='img/logistica.png') }}" alt="">
+    </header>
+    <div class="filete"></div>
+{% endmacro %}
+{% macro rodape() %}
+    <footer class="rodape">3º CENTRO DE GEOINFORMAÇÃO &nbsp;•&nbsp; Setor de Aprovisionamento &nbsp;•&nbsp; Doc. gerado automaticamente em {{ gerado }}</footer>
 {% endmacro %}
 {% macro assinaturas() %}
     <p class="local">{{ sig.sig_local }}, {{ emitido }}.</p>
@@ -35,8 +41,11 @@
     {% if not existe %}<div class="rel-aviso">Não há arranchamento registrado para este dia. Os quantitativos abaixo estão zerados.</div>{% endif %}
     <section class="folha">
         {{ cabecalho() }}
-        <h1>RELATÓRIO DE ARRANCHAMENTO</h1>
-        <p class="sub">{{ data_ext }} ({{ semana }})</p>
+        <div class="corpo">
+        <p class="tit">RELATÓRIO DE ARRANCHAMENTO</p>
+        <p class="destaque">{{ data_ext|upper }}</p>
+        <p class="sub">{{ semana|upper }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
+        <h2 class="secao">EFETIVO ARRANCHADO</h2>
         <table class="rt">
             <thead><tr><th class="l">Refeição</th>{% for c, crot in categorias %}<th>{{ crot }}</th>{% endfor %}<th>Total</th></tr></thead>
             <tbody>
@@ -55,12 +64,15 @@
         <p class="nota">Etapas completas: maior efetivo arranchado do dia em cada categoria, entre café, almoço, jantar e ceia.</p>
         {% if reg.observacoes %}<div class="obs"><strong>Observações:</strong> {{ reg.observacoes }}</div>{% endif %}
         {{ assinaturas() }}
+        </div>
+        {{ rodape() }}
     </section>
 {% else %}
     <section class="folha paisagem">
         {{ cabecalho() }}
-        <h1>RELATÓRIO MENSAL DE ARRANCHAMENTO</h1>
-        <p class="sub">{{ rel.rotulo[:1]|upper }}{{ rel.rotulo[1:] }} · {{ rel.preenchidos }} dia(s) preenchido(s)</p>
+        <div class="corpo">
+        <p class="tit">RELATÓRIO MENSAL DE ARRANCHAMENTO</p>
+        <p class="sub">{{ rel.rotulo|upper }} &nbsp;•&nbsp; {{ rel.preenchidos }} DIA(S) PREENCHIDO(S)</p>
         <table class="rt mes">
             <thead>
                 <tr><th rowspan="2" class="l">Dia</th>
@@ -84,6 +96,8 @@
             </tfoot>
         </table>
         {{ assinaturas() }}
+        </div>
+        {{ rodape() }}
     </section>
 {% endif %}
 </body>
