@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% set pagina = 'arranchamento' %}
+{% block titulo %}Arranchamento{% endblock %}
+{% block conteudo %}
+        <div class="page-head">
+            <div>
+                <h2 class="page-title">Arranchamento</h2>
+                <p class="page-sub">Quantos militares comem no quartel em cada refeição</p>
+            </div>
+            <div class="detail-actions">
+                <a class="btn btn-secondary btn-sm" id="lnkMes" href="#" target="_blank" rel="noopener">{{ ico('printer') }} Relatório do mês</a>
+                <a class="btn btn-primary btn-sm" id="lnkDia" href="#" target="_blank" rel="noopener">{{ ico('printer') }} Relatório do dia</a>
+            </div>
+        </div>
+
+        <section class="card">
+            <div class="toolbar arr-dia">
+                <button class="btn btn-secondary btn-sm" id="diaAnt" aria-label="Dia anterior">{{ ico('chevron-left') }}</button>
+                <input type="date" id="arrData" class="input" aria-label="Data do arranchamento">
+                <button class="btn btn-secondary btn-sm" id="diaProx" aria-label="Próximo dia">{{ ico('chevron-right') }}</button>
+                <button class="btn btn-ghost btn-sm" id="diaHoje">Hoje</button>
+                <span class="arr-semana" id="arrSemana"></span>
+                <span class="badge neutro" id="arrStatus">—</span>
+            </div>
+
+            <div class="table-wrap">
+                <table class="tbl-arr" id="tblArr">
+                    <thead><tr><th class="text-left">Refeição</th><th>Oficiais</th><th>ST / Sgt</th><th>Cb / Sd</th><th>Total</th></tr></thead>
+                    <tbody>
+                        {% for r, rot in refeicoes %}
+                        <tr data-ref="{{ r }}">
+                            <th class="text-left" scope="row">{{ rot }}</th>
+                            {% for c, crot in categorias %}
+                            <td><input class="input input-qtde" inputmode="numeric" data-ref="{{ r }}" data-cat="{{ c }}" placeholder="0" aria-label="{{ rot }}: {{ crot }}"></td>
+                            {% endfor %}
+                            <td class="num"><strong data-tot="{{ r }}">0</strong></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th class="text-left" scope="row">Etapas completas<span class="forn-sub">maior efetivo do dia</span></th>
+                            {% for c, crot in categorias %}<td class="num"><strong data-comp="{{ c }}">0</strong></td>{% endfor %}
+                            <td class="num"><strong data-comp="total">0</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <label for="arrObs" class="mt-small">Observações do dia (opcional)</label>
+            <input id="arrObs" class="input" maxlength="300" placeholder="ex.: exercício no terreno, formatura geral">
+            <div class="alert-error" id="arrErro" role="alert" hidden><div></div></div>
+
+            <div class="arr-acoes">
+                <button class="btn btn-primary" id="btnSalvar">{{ ico('device-floppy') }} Salvar</button>
+                <button class="btn btn-secondary btn-sm" id="btnCafe" title="Copia os quantitativos do café para as outras refeições">Usar o café nas demais</button>
+                <button class="btn btn-secondary btn-sm" id="btnCopiar" hidden></button>
+                <button class="btn btn-secondary btn-sm" id="btnPeriodo">{{ ico('calendar') }} Aplicar a vários dias</button>
+                <button class="btn btn-ghost btn-sm" id="btnLimpar">{{ ico('trash') }} Apagar o dia</button>
+            </div>
+        </section>
+
+        <section class="card mt">
+            <div class="toolbar">
+                <h3 class="card-title" style="margin:0">Mês</h3>
+                <button class="btn btn-secondary btn-sm" id="mesAnt" aria-label="Mês anterior">{{ ico('chevron-left') }}</button>
+                <strong id="mesRotulo" class="arr-mes-rot"></strong>
+                <button class="btn btn-secondary btn-sm" id="mesProx" aria-label="Próximo mês">{{ ico('chevron-right') }}</button>
+                <span class="count-badge" id="mesPreench">0 dias preenchidos</span>
+            </div>
+            <div class="table-wrap">
+                <table class="tbl-mes">
+                    <thead><tr><th class="text-left">Dia</th><th>Café</th><th>Almoço</th><th>Jantar</th><th>Ceia</th></tr></thead>
+                    <tbody id="tbodyMes"></tbody>
+                    <tfoot id="tfootMes"></tfoot>
+                </table>
+            </div>
+            <p class="muted small mt-small">Clique em um dia para editar. Os totais são a soma de Oficiais, ST/Sgt e Cb/Sd em cada refeição.</p>
+        </section>
+
+        <details class="card mt">
+            <summary class="card-title" style="cursor:pointer">Local e assinaturas dos relatórios</summary>
+            <div class="grid-2 mt-small">
+                <div><label for="sigLocal">Local (rodapé)</label><input id="sigLocal" class="input" maxlength="120"></div>
+                <div></div>
+                <div><label for="sigAprov">Aprovisionador</label><input id="sigAprov" class="input" maxlength="120"></div>
+                <div><label for="sigAprovF">Função</label><input id="sigAprovF" class="input" maxlength="120"></div>
+                <div><label for="sigFisc">Fiscal Administrativo</label><input id="sigFisc" class="input" maxlength="120" placeholder="Nome, posto"></div>
+                <div><label for="sigFiscF">Função</label><input id="sigFiscF" class="input" maxlength="120"></div>
+                <div><label for="sigOd">Ordenador de Despesas</label><input id="sigOd" class="input" maxlength="120" placeholder="Nome, posto"></div>
+                <div><label for="sigOdF">Função</label><input id="sigOdF" class="input" maxlength="120"></div>
+            </div>
+            <button class="btn btn-secondary btn-sm mt-small" id="btnSig">Salvar assinaturas</button>
+        </details>
+
+        <div class="modal" id="modalPeriodo" role="dialog" aria-modal="true" aria-labelledby="perTitulo">
+            <div class="modal-box">
+                <h3 id="perTitulo">Aplicar a vários dias</h3>
+                <form class="modal-body" id="formPeriodo" autocomplete="off" novalidate>
+                    <p class="muted small">Os quantitativos que estão na tela agora serão gravados em todos os dias escolhidos, substituindo o que já existir neles.</p>
+                    <div class="grid-2">
+                        <div><label for="perDe">De</label><input id="perDe" type="date" class="input"></div>
+                        <div><label for="perAte">Até</label><input id="perAte" type="date" class="input"></div>
+                    </div>
+                    <fieldset class="arr-dias">
+                        <legend>Dias da semana</legend>
+                        {% for n, nome in [(0,'Seg'),(1,'Ter'),(2,'Qua'),(3,'Qui'),(4,'Sex'),(5,'Sáb'),(6,'Dom')] %}
+                        <label class="check"><input type="checkbox" name="dsem" value="{{ n }}" {{ 'checked' if n < 5 }}>{{ nome }}</label>
+                        {% endfor %}
+                    </fieldset>
+                    <div class="alert-error" id="perErro" role="alert" hidden><div></div></div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-ghost" id="perCancelar">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" id="perAplicar">Aplicar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ url_for('static', filename='arranchamento.js') }}"></script>
+{% endblock %}

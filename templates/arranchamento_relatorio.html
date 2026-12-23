@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arranchamento — {{ data_ext if modo == 'dia' else rel.rotulo }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='relatorio.css') }}">
+    {% if modo == 'mes' %}<style>@page { size: A4 landscape; margin: 0; }</style>{% endif %}
+</head>
+<body class="rel">
+{% macro cabecalho() %}
+    <div class="cab">
+        <p>Ministério da Defesa</p>
+        <p>Exército Brasileiro</p>
+        <p>3º Centro de Geoinformação</p>
+        <p class="leve">Setor de Aprovisionamento</p>
+    </div>
+{% endmacro %}
+{% macro assinaturas() %}
+    <p class="local">{{ sig.sig_local }}, {{ emitido }}.</p>
+    <div class="assina">
+        <div><div class="linha">{{ sig.sig_aprov }}</div><div class="fn">{{ sig.sig_aprov_funcao }}</div></div>
+        <div><div class="linha">{{ sig.sig_fisc }}</div><div class="fn">{{ sig.sig_fisc_funcao }}</div></div>
+        {% if modo == 'mes' %}<div><div class="linha">{{ sig.sig_od }}</div><div class="fn">{{ sig.sig_od_funcao }}</div></div>{% endif %}
+    </div>
+{% endmacro %}
+
+<div class="rel-barra">
+    <button type="button" onclick="window.print()">Imprimir / salvar em PDF</button>
+    <a class="sec" href="/arranchamento{% if modo == 'dia' %}?data={{ reg.data }}{% endif %}">Voltar ao arranchamento</a>
+    <span class="dica">Na janela de impressão, escolha “Salvar como PDF” para gerar o arquivo.</span>
+</div>
+
+{% if modo == 'dia' %}
+    {% if not existe %}<div class="rel-aviso">Não há arranchamento registrado para este dia. Os quantitativos abaixo estão zerados.</div>{% endif %}
+    <section class="folha">
+        {{ cabecalho() }}
+        <h1>RELATÓRIO DE ARRANCHAMENTO</h1>
+        <p class="sub">{{ data_ext }} ({{ semana }})</p>
+        <table class="rt">
+            <thead><tr><th class="l">Refeição</th>{% for c, crot in categorias %}<th>{{ crot }}</th>{% endfor %}<th>Total</th></tr></thead>
+            <tbody>
+                {% for r, rot in refeicoes %}
+                <tr><th class="l" scope="row">{{ rot }}</th>
+                    {% for c, crot in categorias %}<td>{{ tot.refeicoes[r][c] }}</td>{% endfor %}
+                    <td class="tot">{{ tot.refeicoes[r].total }}</td></tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr><th class="l" scope="row">Etapas completas</th>
+                    {% for c, crot in categorias %}<td>{{ tot.completas[c] }}</td>{% endfor %}
+                    <td>{{ tot.completas.total }}</td></tr>
+            </tfoot>
+        </table>
+        <p class="nota">Etapas completas: maior efetivo arranchado do dia em cada categoria, entre café, almoço, jantar e ceia.</p>
+        {% if reg.observacoes %}<div class="obs"><strong>Observações:</strong> {{ reg.observacoes }}</div>{% endif %}
+        {{ assinaturas() }}
+    </section>
+{% else %}
+    <section class="folha paisagem">
+        {{ cabecalho() }}
+        <h1>RELATÓRIO MENSAL DE ARRANCHAMENTO</h1>
+        <p class="sub">{{ rel.rotulo[:1]|upper }}{{ rel.rotulo[1:] }} · {{ rel.preenchidos }} dia(s) preenchido(s)</p>
+        <table class="rt mes">
+            <thead>
+                <tr><th rowspan="2" class="l">Dia</th>
+                    {% for r, rot in refeicoes %}<th colspan="4">{{ rot }}</th>{% endfor %}</tr>
+                <tr>{% for r, rot in refeicoes %}{% for c, crot in categorias %}<th>{{ crot }}</th>{% endfor %}<th>Total</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+                {% for d in rel.dias %}
+                <tr class="{{ 'fds' if d.semana in ('sáb', 'dom') }} {{ '' if d.preenchido else 'vazio' }}">
+                    <th class="l" scope="row">{{ '%02d' % d.dia }} <small>{{ d.semana }}</small></th>
+                    {% for r, rot in refeicoes %}
+                        {% for c, crot in categorias %}<td>{{ d.refeicoes[r][c] if d.preenchido else '–' }}</td>{% endfor %}
+                        <td class="tot">{{ d.refeicoes[r].total if d.preenchido else '–' }}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr><th class="l" scope="row">Soma</th>
+                    {% for r, rot in refeicoes %}{% for c, crot in categorias %}<td>{{ rel.soma[r][c] }}</td>{% endfor %}<td>{{ rel.soma[r].total }}</td>{% endfor %}</tr>
+            </tfoot>
+        </table>
+        {{ assinaturas() }}
+    </section>
+{% endif %}
+</body>
+</html>

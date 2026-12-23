@@ -1130,3 +1130,26 @@ a.kpi:focus-visible, .btn:focus-visible { outline: 3px solid var(--primary); out
 @media (min-width: 861px) and (max-width: 980px) {
     .topbar .nav-link:not(.nav-sistema) > .ico { display: none; }
 }
+
+
+/* ---- Arranchamento ---- */
+.arr-dia { align-items: center; }
+.arr-semana { color: var(--muted); text-transform: capitalize; }
+.arr-mes-rot { min-width: 150px; text-align: center; }
+.tbl-arr th, .tbl-arr td { text-align: center; }
+.tbl-arr thead th { font-size: 12px; text-transform: uppercase; }
+.tbl-arr .input-qtde { width: 100%; max-width: 130px; margin: 0 auto; text-align: center; font-size: 16px; }
+.tbl-arr tfoot th, .tbl-arr tfoot td { background: var(--surface-2, var(--surface-3)); border-top: 2px solid var(--border-strong); }
+.tbl-arr th.text-left { text-align: left; }
+.arr-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.tbl-mes tbody tr { cursor: pointer; }
+.tbl-mes tbody tr:hover { background: var(--surface-3); }
+.tbl-mes tr.row-vazio td { color: var(--muted); }
+.tbl-mes tr.row-sel { outline: 2px solid var(--primary); outline-offset: -2px; }
+.arr-dias { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; display: flex; gap: 14px; flex-wrap: wrap; margin: 10px 0; }
+.arr-dias legend { font-size: 12px; color: var(--muted); padding: 0 6px; }
+.mt { margin-top: 18px; }
+.tbl-mes tfoot th, .tbl-mes tfoot td { padding: 10px 12px; border-top: 2px solid var(--border-strong); background: var(--surface-3); }
+.tbl-mes thead th:first-child, .tbl-mes tbody td:first-child { padding-left: 14px; }
+#arrObs { max-width: 520px; display: block; margin-top: 4px; }
+.arr-semana::first-letter { text-transform: uppercase; }

@@ -1,0 +1,59 @@
+/* Relatórios para impressão (arranchamento, QDAA…) — sempre em tema claro, papel A4 */
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body.rel { margin: 0; background: #e9ecf3; color: #111; font: 13px/1.4 "Inter", Arial, Helvetica, sans-serif; }
+.rel-barra { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 10px 16px; background: #0f1b3d; color: #fff; }
+.rel-barra a, .rel-barra button { font: inherit; color: #fff; background: #2d5bd1; border: 0; border-radius: 8px; padding: 8px 14px;
+    cursor: pointer; text-decoration: none; }
+.rel-barra a.sec { background: transparent; border: 1px solid rgba(255,255,255,.4); }
+.rel-barra .dica { opacity: .8; font-size: 12px; margin-left: auto; }
+.rel-aviso { margin: 12px auto; max-width: 210mm; padding: 10px 14px; background: #fff4d6; border: 1px solid #e0b038; border-radius: 8px; }
+.folha { width: 210mm; min-height: 297mm; margin: 14px auto; padding: 14mm 14mm 12mm; background: #fff; box-shadow: 0 2px 14px rgba(15,27,61,.18); }
+.folha.paisagem { width: 297mm; min-height: 210mm; padding: 10mm 12mm; }
+.cab { text-align: center; line-height: 1.3; margin-bottom: 8mm; }
+.cab p { margin: 0; font-weight: 700; text-transform: uppercase; font-size: 12px; }
+.cab p.leve { font-weight: 400; }
+.rel h1 { font-size: 17px; text-align: center; margin: 4mm 0 1mm; letter-spacing: .5px; }
+.rel .sub { text-align: center; margin: 0 0 6mm; font-size: 14px; }
+table.rt { width: 100%; border-collapse: collapse; margin: 3mm 0; font-size: 14px; }
+table.rt th, table.rt td { border: 1px solid #222; padding: 7px 10px; text-align: center; }
+table.rt thead th { background: #e6e9f2; font-size: 12px; text-transform: uppercase; letter-spacing: .3px; }
+table.rt th.l, table.rt td.l { text-align: left; }
+table.rt tfoot th, table.rt tfoot td { background: #f1f3f8; font-weight: 700; }
+table.rt td.tot { font-weight: 700; background: #f7f8fb; }
+table.mes { font-size: 11.5px; }
+table.mes th, table.mes td { padding: 3px 5px; }
+table.mes tr.fds td, table.mes tr.fds th { background: #f4f4f4; }
+table.mes tr.vazio td { color: #999; }
+.obs { margin: 5mm 0; padding: 6px 10px; border-left: 3px solid #2d5bd1; background: #f4f6fb; }
+.nota { font-size: 11.5px; color: #333; margin: 2mm 0; }
+.local { margin-top: 14mm; text-align: center; }
+.assina { display: flex; justify-content: space-around; gap: 8mm; margin-top: 16mm; text-align: center; }
+.assina > div { flex: 1; min-width: 0; }
+.assina .linha { border-top: 1px solid #111; margin: 0 6mm 2px; padding-top: 3px; min-height: 1.4em; font-weight: 700; font-size: 12px; }
+.assina .fn { font-size: 12px; text-transform: uppercase; }
+.emitido { margin-top: 8mm; font-size: 10.5px; color: #555; text-align: right; }
+@page { size: A4 portrait; margin: 0; }
+@media print {
+    body.rel { background: #fff; }
+    .rel-barra, .rel-aviso, .no-print { display: none !important; }
+    .folha { margin: 0; box-shadow: none; width: auto; min-height: 0; page-break-after: always; }
+    .folha.paisagem { width: auto; }
+    .folha:last-of-type { page-break-after: auto; }
+    table.rt thead { display: table-header-group; }
+    table.rt tr { page-break-inside: avoid; }
+}
+
+/* mês: tudo em uma folha paisagem */
+.folha.paisagem .cab { margin-bottom: 2mm; }
+.folha.paisagem .cab p { font-size: 10.5px; display: inline; }
+.folha.paisagem .cab p:not(:last-child)::after { content: " · "; }
+.folha.paisagem h1 { font-size: 14px; margin: 1mm 0 0; }
+.folha.paisagem .sub { margin: 0 0 2mm; font-size: 12px; }
+table.rt.mes { font-size: 9.5px; margin: 1mm 0; }
+table.rt.mes th, table.rt.mes td { padding: 1px 3px; }
+.folha.paisagem .local { margin-top: 3mm; font-size: 11px; }
+.folha.paisagem .assina { margin-top: 8mm; }
+.folha.paisagem .assina .linha, .folha.paisagem .assina .fn { font-size: 10.5px; }
+@media print { .folha.paisagem { padding: 7mm 10mm; } }

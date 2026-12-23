@@ -172,6 +172,24 @@ SCHEMA = [
         id {PK}, ip TEXT, quando TEXT)""",
     f"""CREATE TABLE IF NOT EXISTS config (
         id {PK}, chave TEXT UNIQUE, valor TEXT)""",
+    f"""CREATE TABLE IF NOT EXISTS arranchamento (
+        id {PK},
+        data TEXT NOT NULL UNIQUE,
+        cafe_of INTEGER DEFAULT 0,
+        cafe_sgt INTEGER DEFAULT 0,
+        cafe_cb INTEGER DEFAULT 0,
+        almoco_of INTEGER DEFAULT 0,
+        almoco_sgt INTEGER DEFAULT 0,
+        almoco_cb INTEGER DEFAULT 0,
+        jantar_of INTEGER DEFAULT 0,
+        jantar_sgt INTEGER DEFAULT 0,
+        jantar_cb INTEGER DEFAULT 0,
+        ceia_of INTEGER DEFAULT 0,
+        ceia_sgt INTEGER DEFAULT 0,
+        ceia_cb INTEGER DEFAULT 0,
+        observacoes TEXT,
+        atualizado_por TEXT,
+        atualizado_em TEXT)""",
 ]
 
 
@@ -861,6 +879,264 @@ def api_zerar():
         raise
     return jsonify({"ok": True, "itens": n_it, "movimentos": n_mv})
 
+
+
+# ============================================================================
+# Arranchamento: quantos militares comem no quartel em cada refeição
+# ============================================================================
+REFEICOES = [("cafe", "Café da manhã"), ("almoco", "Almoço"), ("jantar", "Jantar"), ("ceia", "Ceia")]
+CATEGORIAS = [("of", "Oficiais"), ("sgt", "ST / Sgt"), ("cb", "Cb / Sd")]
+DIAS_SEMANA = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
+         "outubro", "novembro", "dezembro"]
+CAMPOS_ARR = [f"{r}_{c}" for r, _ in REFEICOES for c, _ in CATEGORIAS]
+SIG_PADRAO = {
+    "sig_local": "Quartel em Olinda - PE",
+    "sig_aprov": "Marcos Christopher de Sousa Martins – 1° TEN",
+    "sig_aprov_funcao": "Aprovisionador",
+    "sig_fisc": "",
+    "sig_fisc_funcao": "Fiscal Administrativo",
+    "sig_od": "",
+    "sig_od_funcao": "Ordenador de Despesas",
+}
+
+
+def data_extenso(iso):
+    d = date.fromisoformat(iso)
+    return f"{d.day:02d} de {MESES[d.month - 1]} de {d.year}"
+
+
+def valida_dia(s):
+    try:
+        return date.fromisoformat(str(s or "")[:10]).isoformat()
+    except ValueError:
+        raise ValueError("Data inválida.")
+
+
+def arr_vazio(data):
+    d = {"data": data, "observacoes": ""}
+    d.update({k: 0 for k in CAMPOS_ARR})
+    return d
+
+
+def arr_do_dia(db, data):
+    r = db.execute("SELECT * FROM arranchamento WHERE data = ?", (data,)).fetchone()
+    return (dict(r) if r else arr_vazio(data)), bool(r)
+
+
+def arr_totais(d):
+    """Totais por refeição e por categoria, e as etapas completas (maior efetivo entre as refeições)."""
+    ref = {}
+    for r, _ in REFEICOES:
+        ref[r] = {c: int(d.get(f"{r}_{c}") or 0) for c, _ in CATEGORIAS}
+        ref[r]["total"] = sum(ref[r][c] for c, _ in CATEGORIAS)
+    comp = {c: max(ref[r][c] for r, _ in REFEICOES) for c, _ in CATEGORIAS}
+    comp["total"] = sum(comp.values())
+    return {"refeicoes": ref, "completas": comp}
+
+
+def arr_valores(data):
+    """Lê o corpo da requisição: {refeicao: {categoria: n}} -> campos da tabela."""
+    v = {}
+    src = data.get("valores") or {}
+    for r, rot in REFEICOES:
+        for c, crot in CATEGORIAS:
+            bruto = (src.get(r) or {}).get(c)
+            try:
+                n = int(parse_num(bruto)) if bruto not in (None, "") else 0
+            except ValueError:
+                raise ValueError(f"Quantidade inválida em {rot} / {crot}.")
+            if n < 0 or n > 99999:
+                raise ValueError(f"Quantidade inválida em {rot} / {crot}: use um número inteiro de 0 a 99.999.")
+            v[f"{r}_{c}"] = n
+    return v
+
+
+def arr_gravar(db, data, v, obs=None):
+    existe = db.execute("SELECT id FROM arranchamento WHERE data = ?", (data,)).fetchone()
+    cols = CAMPOS_ARR
+    if existe:
+        sets = ", ".join(f"{c} = ?" for c in cols) + (", observacoes = ?" if obs is not None else "") + ", atualizado_por = ?, atualizado_em = ?"
+        args = [v[c] for c in cols] + ([obs] if obs is not None else []) + [usuario_atual(), agora(), existe["id"]]
+        db.execute(f"UPDATE arranchamento SET {sets} WHERE id = ?", args)
+    else:
+        db.execute(
+            f"INSERT INTO arranchamento (data, {', '.join(cols)}, observacoes, atualizado_por, atualizado_em)"
+            f" VALUES (?, {', '.join('?' for _ in cols)}, ?, ?, ?)",
+            [data] + [v[c] for c in cols] + [obs or "", usuario_atual(), agora()])
+    return bool(existe)
+
+
+def resumo_arr(d):
+    t = arr_totais(d)["refeicoes"]
+    return ", ".join(f"{rot} {t[r]['total']}" for r, rot in REFEICOES)
+
+
+@app.route("/arranchamento")
+def pag_arranchamento():
+    return render_template("arranchamento.html", refeicoes=REFEICOES, categorias=CATEGORIAS)
+
+
+@app.route("/api/arranchamento")
+def api_arranchamento():
+    db = get_db()
+    try:
+        data = valida_dia(request.args.get("data") or hoje())
+    except ValueError as e:
+        return erro(str(e))
+    d, existe = arr_do_dia(db, data)
+    ant = db.execute("SELECT data FROM arranchamento WHERE data < ? ORDER BY data DESC LIMIT 1", (data,)).fetchone()
+    d.update(arr_totais(d))
+    return jsonify({"ok": True, "registro": d, "existe": existe, "anterior": ant["data"] if ant else None,
+                    "dia_semana": DIAS_SEMANA[date.fromisoformat(data).weekday()]})
+
+
+@app.route("/api/arranchamento", methods=["PUT"])
+def api_arranchamento_salvar():
+    db = get_db()
+    body = request.get_json(silent=True) or {}
+    try:
+        data = valida_dia(body.get("data"))
+        v = arr_valores(body)
+    except ValueError as e:
+        return erro(str(e))
+    obs = txt(body.get("observacoes"), 300) if "observacoes" in body else None
+    try:
+        edit = arr_gravar(db, data, v, obs)
+        d, _ = arr_do_dia(db, data)
+        registrar(db, "EDITAR" if edit else "CRIAR", "arranchamento", None, None,
+                  f"Arranchamento de {data_extenso(data)}: {resumo_arr(d)}")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    d.update(arr_totais(d))
+    return jsonify({"ok": True, "registro": d})
+
+
+@app.route("/api/arranchamento", methods=["DELETE"])
+def api_arranchamento_limpar():
+    db = get_db()
+    try:
+        data = valida_dia(request.args.get("data"))
+    except ValueError as e:
+        return erro(str(e))
+    if db.execute("DELETE FROM arranchamento WHERE data = ?", (data,)).rowcount:
+        registrar(db, "EXCLUIR", "arranchamento", None, None, f"Apagou o arranchamento de {data_extenso(data)}")
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/arranchamento/periodo", methods=["POST"])
+def api_arranchamento_periodo():
+    """Aplica os mesmos quantitativos a vários dias (por exemplo, todos os dias úteis do mês)."""
+    db = get_db()
+    body = request.get_json(silent=True) or {}
+    try:
+        de, ate = valida_dia(body.get("de")), valida_dia(body.get("ate"))
+        v = arr_valores(body)
+    except ValueError as e:
+        return erro(str(e))
+    d0, d1 = date.fromisoformat(de), date.fromisoformat(ate)
+    if d1 < d0:
+        return erro("A data final deve ser igual ou posterior à inicial.")
+    if (d1 - d0).days > 92:
+        return erro("O período pode ter no máximo 93 dias.")
+    dias = body.get("dias_semana")
+    dias = set(int(x) for x in dias) if isinstance(dias, list) and dias else set(range(7))
+    n = 0
+    try:
+        d = d0
+        while d <= d1:
+            if d.weekday() in dias:
+                arr_gravar(db, d.isoformat(), v)
+                n += 1
+            d += timedelta(days=1)
+        if not n:
+            return erro("Nenhum dia do período coincide com os dias da semana escolhidos.")
+        registrar(db, "EDITAR", "arranchamento", None, None,
+                  f"Aplicou o mesmo arranchamento a {n} dia(s), de {data_extenso(de)} a {data_extenso(ate)}")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return jsonify({"ok": True, "dias": n})
+
+
+def arr_mes(db, mes):
+    ano, m = int(mes[:4]), int(mes[5:7])
+    ini = date(ano, m, 1)
+    fim = (date(ano + (m == 12), m % 12 + 1, 1) - timedelta(days=1))
+    rows = {r["data"]: dict(r) for r in db.execute(
+        "SELECT * FROM arranchamento WHERE data >= ? AND data <= ?", (ini.isoformat(), fim.isoformat())).fetchall()}
+    dias, soma = [], {r: {**{c: 0 for c, _ in CATEGORIAS}, "total": 0} for r, _ in REFEICOES}
+    for n in range(1, fim.day + 1):
+        iso = date(ano, m, n).isoformat()
+        r = rows.get(iso)
+        t = arr_totais(r or arr_vazio(iso))
+        if r:
+            for rf, _ in REFEICOES:
+                for c, _ in CATEGORIAS:
+                    soma[rf][c] += t["refeicoes"][rf][c]
+                soma[rf]["total"] += t["refeicoes"][rf]["total"]
+        dias.append({"dia": n, "data": iso, "semana": DIAS_SEMANA[date(ano, m, n).weekday()][:3],
+                     "preenchido": bool(r), **t})
+    return {"mes": f"{ano:04d}-{m:02d}", "rotulo": f"{MESES[m - 1]} de {ano}", "dias": dias, "soma": soma,
+            "preenchidos": sum(1 for x in dias if x["preenchido"])}
+
+
+@app.route("/api/arranchamento/mes")
+def api_arranchamento_mes():
+    mes = request.args.get("mes") or hoje()[:7]
+    if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", mes):
+        return erro("Mês inválido.")
+    return jsonify({"ok": True, **arr_mes(get_db(), mes)})
+
+
+def ler_assinaturas(db):
+    cfg = dict(SIG_PADRAO)
+    for r in db.execute("SELECT chave, valor FROM config").fetchall():
+        if r["chave"] in cfg:
+            cfg[r["chave"]] = r["valor"] or ""
+    return cfg
+
+
+@app.route("/api/assinaturas", methods=["GET", "PUT"])
+def api_assinaturas():
+    db = get_db()
+    if request.method == "PUT":
+        body = request.get_json(silent=True) or {}
+        for k in SIG_PADRAO:
+            if k in body:
+                val = txt(body[k], 120)
+                if db.execute("SELECT id FROM config WHERE chave = ?", (k,)).fetchone():
+                    db.execute("UPDATE config SET valor = ? WHERE chave = ?", (val, k))
+                else:
+                    db.execute("INSERT INTO config (chave, valor) VALUES (?, ?)", (k, val))
+        registrar(db, "EDITAR", "config", None, None, "Alterou local e assinaturas dos relatórios")
+        db.commit()
+    return jsonify({"ok": True, "assinaturas": ler_assinaturas(db)})
+
+
+@app.route("/arranchamento/relatorio")
+def pag_arranchamento_relatorio():
+    """Relatório para impressão: do dia (?data=AAAA-MM-DD) ou do mês (?mes=AAAA-MM)."""
+    db = get_db()
+    sig = ler_assinaturas(db)
+    mes = request.args.get("mes")
+    if mes:
+        if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", mes):
+            return "Mês inválido.", 400
+        return render_template("arranchamento_relatorio.html", modo="mes", rel=arr_mes(db, mes), sig=sig,
+                               refeicoes=REFEICOES, categorias=CATEGORIAS, emitido=data_extenso(hoje()))
+    try:
+        data = valida_dia(request.args.get("data") or hoje())
+    except ValueError:
+        return "Data inválida.", 400
+    d, existe = arr_do_dia(db, data)
+    return render_template("arranchamento_relatorio.html", modo="dia", reg=d, existe=existe, tot=arr_totais(d),
+                           data_ext=data_extenso(data), semana=DIAS_SEMANA[date.fromisoformat(data).weekday()],
+                           sig=sig, refeicoes=REFEICOES, categorias=CATEGORIAS, emitido=data_extenso(hoje()))
 
 
 # ============================================================================
