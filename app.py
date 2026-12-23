@@ -173,6 +173,12 @@ SCHEMA = [
     f"""CREATE TABLE IF NOT EXISTS arr_historico (
         id {PK}, quando TEXT, usuario TEXT, acao TEXT, entidade TEXT,
         entidade_id INTEGER, descricao TEXT)""",
+    # Alimentados de outras OM e civis, por dia (entram nos vales, na nota para BI e no Ef Alim)
+    f"""CREATE TABLE IF NOT EXISTS qdaa_outras_om (
+        id {PK}, data TEXT NOT NULL, of INTEGER DEFAULT 0, sgt INTEGER DEFAULT 0, cb INTEGER DEFAULT 0,
+        hto INTEGER DEFAULT 0, civis INTEGER DEFAULT 0, cafe INTEGER DEFAULT 0, almoco INTEGER DEFAULT 0,
+        jantar INTEGER DEFAULT 0, ceia INTEGER DEFAULT 0)""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ux_qdaa_outras ON qdaa_outras_om(data)",
     f"""CREATE TABLE IF NOT EXISTS login_falhas (
         id {PK}, ip TEXT, quando TEXT)""",
     f"""CREATE TABLE IF NOT EXISTS config (
@@ -1852,10 +1858,36 @@ def ef_das_refeicoes(refs, tot):
     return round(ef, 4)
 
 
+OUTRAS_CAMPOS = ["of", "sgt", "cb", "hto", "civis", "cafe", "almoco", "jantar", "ceia"]
+
+
+def outras_om_do_dia(db, data):
+    r = db.execute("SELECT * FROM qdaa_outras_om WHERE data = ?", (data,)).fetchone()
+    return {c: int((r[c] if r else 0) or 0) for c in OUTRAS_CAMPOS}
+
+
+def tot_com_outras(tot, o):
+    """Soma o pessoal de outras OM aos totais do 3º CGEO. Mantém os próprios em tot['proprio']."""
+    import copy
+    t = copy.deepcopy(tot)
+    t["proprio"] = copy.deepcopy(tot)
+    t["outras"] = dict(o)
+    comp_o = o["of"] + o["sgt"] + o["cb"] + o["hto"]
+    for c in ("of", "sgt", "cb"):
+        t["completas"][c] += o[c]
+    t["completas"]["hto"] = o["hto"]
+    t["completas"]["total"] = tot["completas"]["total"] + comp_o
+    for r, _ in REFEICOES:
+        t["refeicoes"][r]["total"] = tot["refeicoes"][r]["total"] + comp_o + o[r]
+        t["refeicoes"][r]["outras"] = comp_o + o[r]
+    return t
+
+
 def dia_qdaa(db, data):
     """Tudo o que os quatro documentos do dia precisam."""
     d, existe = arr_do_dia(db, data)
-    tot = arr_totais(d)
+    outras = outras_om_do_dia(db, data)
+    tot = tot_com_outras(arr_totais(d), outras)
     marc = {r["genero_id"]: r for r in db.execute("SELECT * FROM qdaa_dia WHERE data = ?", (data,)).fetchall()}
     gen = []
     for g in db.execute("SELECT * FROM qdaa_generos WHERE ativo = 1 ORDER BY tipo, ordem, id").fetchall():
@@ -1901,6 +1933,27 @@ def api_qdaa_dia():
     ant = db.execute("SELECT DISTINCT data FROM qdaa_dia WHERE data < ? ORDER BY data DESC LIMIT 1", (data,)).fetchone()
     r["anterior"] = ant["data"] if ant else None
     return jsonify({"ok": True, **r})
+
+
+@app.route("/api/qdaa/outras", methods=["PUT"])
+def api_qdaa_outras():
+    body = request.get_json(silent=True) or {}
+    try:
+        data = valida_dia(body.get("data"))
+        vals = [max(0, min(int(parse_num(body.get(c)) if body.get(c) not in (None, "") else 0), 100000)) for c in OUTRAS_CAMPOS]
+    except (ValueError, TypeError):
+        return erro("Há um número inválido.")
+    db = get_db()
+    try:
+        db.execute("DELETE FROM qdaa_outras_om WHERE data = ?", (data,))
+        if any(vals):
+            db.execute(f"INSERT INTO qdaa_outras_om (data, {', '.join(OUTRAS_CAMPOS)}) VALUES (?{', ?' * len(OUTRAS_CAMPOS)})", (data, *vals))
+        registrar_arr(db, "EDITAR", "qdaa", None, None, f"Outras OM e civis de {data_extenso(data)}")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return jsonify({"ok": True, **dia_qdaa(db, data)})
 
 
 @app.route("/api/qdaa/dia", methods=["PUT"])
@@ -2201,6 +2254,17 @@ def qdaa_consolidado(db, mes):
                        "cons": sum(f["consumo"] + f["outros"] for f in fs), "atual": atual,
                        "ate": suprido_ate(fs, fm["datas"][-1]),
                        "pct": (1 - atual / fc) * 100 if fc else None})
+    info = {}
+    for gi in guias_do_mes(db, fm["datas"]):
+        for it in gi["itens"]:
+            x = info.setdefault(it["genero_id"], {"nrs": [], "lote": "", "validade": ""})
+            if gi["nr"] not in x["nrs"]:
+                x["nrs"].append(gi["nr"])
+            x["lote"] = it.get("lote") or x["lote"]
+            x["validade"] = it.get("validade") or x["validade"]
+    for f in fm["fichas"]:
+        x = info.get(f["g"]["id"])
+        f["gf"] = {"nr": " / ".join(x["nrs"]), "lote": x["lote"], "validade": x["validade"]} if x else {"nr": "", "lote": "", "validade": ""}
     return {**fm, "grupos_q": grupos, "etapas": {r: arr["soma"][r]["total"] for r in ("cafe", "almoco", "jantar", "ceia")}}
 
 

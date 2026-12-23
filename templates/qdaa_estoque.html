@@ -161,14 +161,14 @@
         {% for secao, titulo_sec in [('SECOS', 'ARTIGOS DE SUBSISTÊNCIA'), ('FRIGO', 'FRIGORIFICADOS E REFRIGERADOS')] %}
         <h2 class="secao" style="margin-top:3mm">{{ titulo_sec }}</h2>
         <table class="rt mapa qdaa-tab">
-            <thead><tr><th class="l">Artigos</th><th>Saldo anterior</th><th>Recebido</th><th>Consumo</th><th>Qnt atual</th><th>FC</th><th>Suprido até</th><th>Ni Seg</th><th>% Ni Seg utilizado</th></tr></thead>
+            <thead><tr><th class="l">Artigos</th><th>Lote</th><th>Validade</th><th>Saldo anterior</th><th>Recebido</th><th>Consumo</th><th>Qnt atual</th><th>FC</th><th>Suprido até</th><th>Nr GF</th><th>Ni Seg</th><th>% Ni Seg utilizado</th></tr></thead>
             <tbody>
                 {% for gr in q.grupos_q if gr.secao == secao %}
                 {% for f in gr.fichas %}
-                <tr><th class="l" scope="row">{{ f.g.nome }}</th><td>{{ z(f.saldo_ant) }}</td><td>{{ z(f.recebido) }}</td><td>{{ z(f.consumo + f.outros) }}</td><td class="{{ 'neg' if f.final < 0 }}">{{ n(f.final) }}</td><td colspan="4"></td></tr>
+                <tr><th class="l" scope="row">{{ f.g.nome }}</th><td>{{ f.gf.lote }}</td><td>{{ dt(f.gf.validade) if f.gf.validade else '' }}</td><td>{{ z(f.saldo_ant) }}</td><td>{{ z(f.recebido) }}</td><td>{{ z(f.consumo + f.outros) }}</td><td class="{{ 'neg' if f.final < 0 }}">{{ n(f.final) }}</td><td colspan="2"></td><td>{{ f.gf.nr }}</td><td colspan="2"></td></tr>
                 {% endfor %}
-                <tr class="soma"><th class="l" scope="row">SOMA {{ gr.nome|upper }}</th><td>{{ n(gr.ant) }}</td><td>{{ n(gr.rec) }}</td><td>{{ n(gr.cons) }}</td><td class="{{ 'neg' if gr.atual < 0 }}">{{ n(gr.atual) }}</td>
-                    <td>{{ n(gr.fc, 0) if gr.fc else '-' }}</td><td>{{ dt(gr.ate) if gr.ate else '-' }}</td><td>{{ n(gr.fc, 0) if gr.fc else '-' }}</td><td>{{ (gr.pct|br(2) ~ '%') if gr.pct is not none else '-' }}</td></tr>
+                <tr class="soma"><th class="l" scope="row">SOMA {{ gr.nome|upper }}</th><td></td><td></td><td>{{ n(gr.ant) }}</td><td>{{ n(gr.rec) }}</td><td>{{ n(gr.cons) }}</td><td class="{{ 'neg' if gr.atual < 0 }}">{{ n(gr.atual) }}</td>
+                    <td>{{ n(gr.fc, 0) if gr.fc else '-' }}</td><td>{{ dt(gr.ate) if gr.ate else '-' }}</td><td></td><td>{{ n(gr.fc, 0) if gr.fc else '-' }}</td><td>{{ (gr.pct|br(2) ~ '%') if gr.pct is not none else '-' }}</td></tr>
                 {% endfor %}
             </tbody>
         </table>

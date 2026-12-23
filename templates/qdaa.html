@@ -31,6 +31,24 @@
             </div>
 
             <div class="card mt">
+                <details id="boxOutras">
+                    <summary><strong>Alimentados de outras OM e civis</strong> <span class="muted small">(somam nos vales, na nota para BI e nos mapas)</span></summary>
+                    <div class="outras-grid">
+                        <div><label for="oOf">Oficiais</label><input class="input" id="oOf" data-o="of" inputmode="numeric"></div>
+                        <div><label for="oSgt">ST / Sgt</label><input class="input" id="oSgt" data-o="sgt" inputmode="numeric"></div>
+                        <div><label for="oCb">Cb / Sd</label><input class="input" id="oCb" data-o="cb" inputmode="numeric"></div>
+                        <div><label for="oHto">HTO</label><input class="input" id="oHto" data-o="hto" inputmode="numeric"></div>
+                        <div><label for="oCivis">Civis (QR 60%)</label><input class="input" id="oCivis" data-o="civis" inputmode="numeric"></div>
+                        <div><label for="oCafe">Reduzidas: café</label><input class="input" id="oCafe" data-o="cafe" inputmode="numeric"></div>
+                        <div><label for="oAlmoco">Reduzidas: almoço</label><input class="input" id="oAlmoco" data-o="almoco" inputmode="numeric"></div>
+                        <div><label for="oJantar">Reduzidas: jantar</label><input class="input" id="oJantar" data-o="jantar" inputmode="numeric"></div>
+                        <div><label for="oCeia">Reduzidas: ceia</label><input class="input" id="oCeia" data-o="ceia" inputmode="numeric"></div>
+                    </div>
+                    <button class="btn btn-primary btn-sm" id="btnSalvarOutras">{{ ico('device-floppy') }} Salvar</button>
+                </details>
+            </div>
+
+            <div class="card mt">
                 <div class="toolbar">
                     <div class="seg" role="tablist" aria-label="Tipo de gênero">
                         <label><input type="radio" name="tipo" value="SUBS" checked>Subsistência</label>

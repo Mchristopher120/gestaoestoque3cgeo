@@ -31,6 +31,7 @@ async function carregarDia(data) {
             `<div class="qdaa-kpi"><span>${{ cafe: 'Café', almoco: 'Almoço', jantar: 'Jantar', ceia: 'Ceia' }[k]}</span><strong>${fmtNum(t[k].total)}</strong></div>`).join('')
             + `<div class="qdaa-kpi destaque"><span>Etapas completas</span><strong>${fmtNum(c.total)}</strong></div>`
             + `<a class="btn btn-secondary btn-sm" href="/arranchamento?data=${data}">Editar arranchamento</a>`;
+        document.querySelectorAll('[data-o]').forEach(i => { const v = r.tot.outras[i.dataset.o]; i.value = v ? v : ''; });
         avisar(r.existe ? '' : 'Não há arranchamento neste dia. Preencha em Arranchamento: sem ele os quantitativos ficam zerados.');
         const bc = $('btnCopiarForn');
         bc.hidden = !r.anterior;
@@ -376,5 +377,16 @@ $('btnSalvarOM').addEventListener('click', async () => {
             if (!x.ok) { showToast(x.error, 'error'); return; }
         }
         showToast('Dados da OM salvos.', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+});
+
+$('btnSalvarOutras').addEventListener('click', async () => {
+    const corpo = { data: Q.data };
+    document.querySelectorAll('[data-o]').forEach(i => { corpo[i.dataset.o] = i.value === '' ? 0 : Number(i.value); });
+    try {
+        const r = await enviarJSON('/api/qdaa/outras', 'PUT', corpo);
+        if (!r.ok) { showToast(r.error, 'error'); return; }
+        showToast('Outras OM e civis salvos.', 'success');
+        carregarDia(Q.data);
     } catch (err) { showToast(err.message, 'error'); }
 });

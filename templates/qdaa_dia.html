@@ -28,21 +28,23 @@
         <table class="rt">
             <thead><tr><th class="l">Classe de efetivo</th><th>Tipo</th><th>3º CGEO</th><th>Outras OM</th><th>Soma</th></tr></thead>
             <tbody>
-                <tr><th class="l" scope="row">Oficiais</th><td>RR</td><td>{{ comp.of }}</td><td>0</td><td class="tot">{{ comp.of }}</td></tr>
-                <tr><th class="l" scope="row">ST / Sgt</th><td>RR</td><td>{{ comp.sgt }}</td><td>0</td><td class="tot">{{ comp.sgt }}</td></tr>
-                <tr><th class="l" scope="row">Cb / Sd</th><td>QR</td><td>{{ comp.cb }}</td><td>0</td><td class="tot">{{ comp.cb }}</td></tr>
+                <tr><th class="l" scope="row">Oficiais</th><td>RR</td><td>{{ t.proprio.completas.of }}</td><td>{{ t.outras.of }}</td><td class="tot">{{ comp.of }}</td></tr>
+                <tr><th class="l" scope="row">ST / Sgt</th><td>RR</td><td>{{ t.proprio.completas.sgt }}</td><td>{{ t.outras.sgt }}</td><td class="tot">{{ comp.sgt }}</td></tr>
+                <tr><th class="l" scope="row">Cb / Sd</th><td>QR</td><td>{{ t.proprio.completas.cb }}</td><td>{{ t.outras.cb }}</td><td class="tot">{{ comp.cb }}</td></tr>
+                <tr><th class="l" scope="row">HTO</th><td>QR</td><td>0</td><td>{{ t.outras.hto }}</td><td class="tot">{{ t.outras.hto }}</td></tr>
             </tbody>
-            <tfoot><tr><th class="l" scope="row">Soma</th><td></td><td>{{ comp.total }}</td><td>0</td><td>{{ comp.total }}</td></tr></tfoot>
+            <tfoot><tr><th class="l" scope="row">Soma</th><td></td><td>{{ t.proprio.completas.total }}</td><td>{{ comp.total - t.proprio.completas.total }}</td><td>{{ comp.total }}</td></tr></tfoot>
         </table>
         <h2 class="secao" style="margin-top:7mm">ETAPAS REDUZIDAS</h2>
         <table class="rt">
             <thead><tr><th class="l">Refeição</th><th>Tipo</th><th>3º CGEO</th><th>Outras OM</th><th>Soma</th></tr></thead>
             <tbody>
                 {% for r, rot in refeicoes %}
-                <tr><th class="l" scope="row">{{ rot }}</th><td>QS</td><td>{{ t.refeicoes[r].total }}</td><td>0</td><td class="tot">{{ t.refeicoes[r].total }}</td></tr>
+                <tr><th class="l" scope="row">{{ rot }}</th><td>QS</td><td>{{ t.proprio.refeicoes[r].total }}</td><td>{{ t.refeicoes[r].total - t.proprio.refeicoes[r].total }}</td><td class="tot">{{ t.refeicoes[r].total }}</td></tr>
                 {% endfor %}
             </tbody>
         </table>
+        {% if t.outras.civis %}<p class="nota"><strong>Civis (QR 60%):</strong> {{ t.outras.civis }}</p>{% endif %}
         <p class="nota">Etapas completas: maior efetivo arranchado do dia em cada classe, entre café, almoço, jantar e ceia.</p>
         <p class="local">{{ sig.sig_local }}, {{ d.ext }}.</p>
         {{ assina([(sig.sig_fisc, sig.sig_fisc_funcao or 'Fiscal Administrativo'), (sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador')]) }}
@@ -68,6 +70,7 @@
                         <tr><th class="l" scope="row">Oficiais</th><td>RR</td><td>{{ comp.of }}</td></tr>
                         <tr><th class="l" scope="row">ST / Sgt</th><td>RR</td><td>{{ comp.sgt }}</td></tr>
                         <tr><th class="l" scope="row">Cb / Sd</th><td>QR</td><td>{{ comp.cb }}</td></tr>
+                        {% if comp.hto %}<tr><th class="l" scope="row">HTO</th><td>QR</td><td>{{ comp.hto }}</td></tr>{% endif %}
                     </tbody>
                 </table>
             </div>
@@ -77,6 +80,7 @@
                     <thead><tr><th class="l">Tipo</th><th>Quantidade</th></tr></thead>
                     <tbody>
                         <tr><th class="l" scope="row">CF</th><td>{{ comp.total }}</td></tr>
+                        <tr><th class="l" scope="row">CF 60% (civis)</th><td>{{ t.outras.civis }}</td></tr>
                         <tr><th class="l" scope="row">C Esc</th><td>0</td></tr>
                         <tr><th class="l" scope="row">C Hosp</th><td>0</td></tr>
                     </tbody>
