@@ -96,7 +96,8 @@
 </section>
 {% endif %}
 
-{% for chave, titulo, lista, nota in [('mapa', 'MAPA DE GÊNEROS FORNECIDO PARA O DIA', d.subs, True), ('qr', 'MAPA DE GÊNEROS DE QR FORNECIDO PARA O DIA', d.qr, False)] %}
+{% for chave, titulo, lista_toda, nota in [('mapa', 'MAPA DE GÊNEROS FORNECIDO PARA O DIA', d.subs, True), ('qr', 'MAPA DE GÊNEROS DE QR FORNECIDO PARA O DIA', d.qr, False)] %}
+{% set lista = lista_toda|selectattr('fornecido', 'ne', none)|list %}
 {% if chave in docs %}
 <section class="folha">
     {{ cabecalho() }}
@@ -108,7 +109,7 @@
             <thead><tr><th class="l">Artigos</th><th>Qnt tab</th><th>Refeições</th><th>Ef Alim</th><th>Qnt cal</th><th>Qnt forn</th><th>Und</th><th>Obs</th></tr></thead>
             <tbody>
                 {% for g in lista %}
-                <tr class="{{ 'forn' if g.fornecido is not none }}">
+                <tr class="forn">
                     <th class="l" scope="row">{{ g.nome }}</th>
                     <td>{{ g.per_capita|br(3) if g.per_capita else '-' }}</td>
                     <td>{{ g.refeicoes.replace(',', ' ') }}</td>
@@ -118,6 +119,7 @@
                     <td>{{ g.unidade }}</td><td></td>
                 </tr>
                 {% endfor %}
+                {% if not lista %}<tr><td colspan="8" class="vazio" style="padding:8mm">Nenhum gênero marcado como fornecido neste dia.</td></tr>{% endif %}
             </tbody>
         </table>
         {% if nota %}
