@@ -40,28 +40,43 @@ async function carregarDia(data) {
     } catch (err) { showToast(err.message, 'error'); }
 }
 
+const MEALS = [['C', 'Café', 'cafe'], ['A', 'Almoço', 'almoco'], ['J', 'Jantar', 'jantar'], ['E', 'Ceia', 'ceia']];
+/** Mesma conta do servidor: café, almoço+jantar e ceia são ocasiões; a ração se divide entre as usadas. */
+function efRef(refs) {
+    const us = new Set((refs || '').split(',').filter(Boolean));
+    const n = Object.fromEntries(MEALS.map(([k, , c]) => [k, Q.dados.tot.refeicoes[c].total]));
+    const grupos = [['C'], ['A', 'J'], ['E']].filter(g => g.some(m => us.has(m)));
+    if (!grupos.length) return 0;
+    let ef = 0;
+    grupos.forEach(g => { const u = g.filter(m => us.has(m)); ef += (1 / grupos.length) * u.reduce((t, m) => t + n[m], 0) / u.length; });
+    return Math.round(ef * 10000) / 10000;
+}
+function chips(g) {
+    const us = new Set((g.refeicoes || '').split(',').filter(Boolean));
+    return MEALS.map(([k, rot]) => `<label class="chip-ref ${us.has(k) ? 'on' : ''}" title="${rot}"><input type="checkbox" class="in-ref" data-id="${g.id}" data-m="${k}" ${us.has(k) ? 'checked' : ''} aria-label="${rot}: ${escapeHTML(g.nome)}"><span>${k}</span></label>`).join('');
+}
+
 function lista() { return Q.dados ? Q.dados[Q.tipo === 'QR' ? 'qr' : 'subs'] : []; }
 
 function desenhar() {
     const qr = Q.tipo === 'QR';
     $('tbodyGen').innerHTML = lista().map(g => {
         const marcado = g.fornecido !== null && g.fornecido !== undefined;
-        const ef = qr
-            ? `<input class="input input-qtde in-ef" data-id="${g.id}" inputmode="decimal" value="${g.ef_editado ? fmtIn(g.ef_alim) : ''}" placeholder="${fmtIn(g.ef_padrao)}" aria-label="Ef Alim de ${escapeHTML(g.nome)}">`
-            : `<span class="ef-txt" data-id="${g.id}">${fmtIn(g.ef_alim)}</span>`;
+        const ef = `<input class="input input-qtde in-ef" data-id="${g.id}" inputmode="decimal" value="${g.ef_editado ? fmtIn(g.ef_alim) : ''}" placeholder="${fmtIn(g.ef_calc)}" aria-label="Ef Alim de ${escapeHTML(g.nome)}">`;
         return `<tr data-id="${g.id}" class="${marcado ? 'forn' : ''}">
             <td class="col-sel"><input type="checkbox" class="in-chk" data-id="${g.id}" ${marcado ? 'checked' : ''} aria-label="Fornecido: ${escapeHTML(g.nome)}"></td>
             <td class="text-left"><strong>${escapeHTML(g.nome)}</strong></td>
             <td><input class="input input-qtde in-pc" data-id="${g.id}" inputmode="decimal" value="${fmtIn(g.per_capita)}" aria-label="Per capita de ${escapeHTML(g.nome)}"></td>
+            <td class="refs">${chips(g)}</td>
             <td>${ef}</td>
             <td class="num" data-cal="${g.id}">${g.per_capita ? fmt(g.qnt_cal) : '-'}</td>
             <td><input class="input input-qtde in-forn" data-id="${g.id}" inputmode="decimal" value="${marcado ? fmtIn(g.fornecido) : ''}" aria-label="Quantidade fornecida de ${escapeHTML(g.nome)}"></td>
             <td class="muted">${escapeHTML(g.unidade)}</td>
             <td class="acoes"><button class="btn btn-ghost btn-sm btn-rem" data-id="${g.id}" title="Retirar da lista" aria-label="Retirar ${escapeHTML(g.nome)} da lista">${ico('trash')}</button></td></tr>`;
-    }).join('') || '<tr><td colspan="8" class="muted" style="padding:24px">Nenhum gênero cadastrado.</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="muted" style="padding:24px">Nenhum gênero cadastrado.</td></tr>';
     $('qDica').textContent = qr
-        ? 'Gêneros de QR: o Ef Alim padrão é o total de etapas completas do dia. Digite um número na coluna Ef Alim para mudar só em uma linha.'
-        : 'Marque o que foi fornecido no dia: a quantidade calculada entra em “Qnt forn” e pode ser ajustada. Ef Alim: café (C), (A+J)/2 ou C/2 + (A+J)/4, conforme o gênero.';
+        ? 'Marque as refeições em que cada gênero foi usado (C = café, A = almoço, J = jantar, E = ceia): o Ef Alim sai dos arranchados dessas refeições. Para forçar outro número, digite na coluna Ef Alim.'
+        : 'Marque o que foi fornecido no dia e em quais refeições foi usado (C = café, A = almoço, J = jantar, E = ceia). O Ef Alim sai dos arranchados dessas refeições e a quantidade calculada entra em “Qnt forn”, que pode ser ajustada.';
     contar();
 }
 
@@ -90,7 +105,7 @@ $('tbodyGen').addEventListener('input', ev => {
         contar();
     } else if (el.classList.contains('in-ef')) {
         const v = numOuNulo(el.value);
-        g.ef_editado = v !== null; g.ef_alim = v !== null ? v : g.ef_padrao;
+        g.ef_editado = v !== null; g.ef_alim = v !== null ? v : g.ef_calc;
         recalcLinha(g);
     } else if (el.classList.contains('in-pc')) {
         g.per_capita = numOuNulo(el.value) || 0; recalcLinha(g);
@@ -99,7 +114,19 @@ $('tbodyGen').addEventListener('input', ev => {
 $('tbodyGen').addEventListener('change', async ev => {
     const el = ev.target, g = el.dataset.id ? achar(el.dataset.id) : null;
     if (!g) return;
-    if (el.classList.contains('in-chk')) {
+    if (el.classList.contains('in-ref')) {
+        const us = new Set((g.refeicoes || '').split(',').filter(Boolean));
+        el.checked ? us.add(el.dataset.m) : us.delete(el.dataset.m);
+        g.refeicoes = MEALS.map(m => m[0]).filter(k => us.has(k)).join(',');
+        g.ef_calc = efRef(g.refeicoes);
+        if (!g.ef_editado) g.ef_alim = g.ef_calc;
+        const tr = el.closest('tr');
+        el.closest('.chip-ref').classList.toggle('on', el.checked);
+        tr.querySelector('.in-ef').placeholder = fmtIn(g.ef_calc);
+        recalcLinha(g);
+        if (tr.querySelector('.in-chk').checked) { g.fornecido = g.qnt_cal; tr.querySelector('.in-forn').value = fmtIn(g.qnt_cal); }
+        Q.sujo = true;
+    } else if (el.classList.contains('in-chk')) {
         const tr = el.closest('tr'), campo = tr.querySelector('.in-forn');
         g.fornecido = el.checked ? g.qnt_cal : null;
         campo.value = el.checked ? fmtIn(g.qnt_cal) : '';
@@ -140,6 +167,7 @@ $('btnCopiarForn').addEventListener('click', async () => {
         const por = new Map([...r.subs, ...r.qr].map(g => [g.id, g]));
         [...Q.dados.subs, ...Q.dados.qr].forEach(g => {
             const o = por.get(g.id);
+            if (o) { g.refeicoes = o.refeicoes; g.ef_calc = efRef(g.refeicoes); g.ef_editado = o.ef_editado; g.ef_alim = o.ef_editado ? o.ef_alim : g.ef_calc; g.qnt_cal = Math.round((g.per_capita || 0) * g.ef_alim * 10000) / 10000; }
             g.fornecido = o && o.fornecido !== null ? g.qnt_cal : null;
         });
         Q.sujo = true; desenhar();
@@ -150,7 +178,7 @@ $('btnCopiarForn').addEventListener('click', async () => {
 $('btnSalvarQ').addEventListener('click', async () => {
     const btn = $('btnSalvarQ'); btn.disabled = true;
     const itens = [...Q.dados.subs, ...Q.dados.qr].map(g => ({
-        id: g.id, fornecido: g.fornecido ?? null, ef_alim: g.ef_editado ? g.ef_alim : null,
+        id: g.id, fornecido: g.fornecido ?? null, ef_alim: g.ef_editado ? g.ef_alim : null, refeicoes: g.refeicoes,
     }));
     try {
         const r = await enviarJSON('/api/qdaa/dia', 'PUT', { data: Q.data, itens });
@@ -166,7 +194,7 @@ window.addEventListener('beforeunload', e => { if (Q.sujo) { e.preventDefault();
 // ---------- novo gênero
 $('btnNovoGen').addEventListener('click', () => {
     $('genTitulo').textContent = Q.tipo === 'QR' ? 'Novo gênero de QR' : 'Novo gênero de subsistência';
-    $('genRegraBox').hidden = Q.tipo === 'QR';
+    document.querySelectorAll('.gen-ref').forEach(c => { c.checked = ['A', 'J'].includes(c.value); });
     $('genNome').value = ''; $('genPC').value = ''; $('genUnd').value = 'kg'; $('genErro').hidden = true;
     abrirModal('modalGen');
 });
@@ -176,7 +204,7 @@ $('formGen').addEventListener('submit', async ev => {
     const e = $('genErro');
     try {
         const r = await enviarJSON('/api/qdaa/generos', 'POST', {
-            tipo: Q.tipo, nome: $('genNome').value, per_capita: numOuNulo($('genPC').value) || 0, unidade: $('genUnd').value, regra: $('genRegra').value,
+            tipo: Q.tipo, nome: $('genNome').value, per_capita: numOuNulo($('genPC').value) || 0, unidade: $('genUnd').value, refeicoes: [...document.querySelectorAll('.gen-ref:checked')].map(c => c.value).join(','),
         });
         if (!r.ok) { e.firstElementChild.textContent = r.error; e.hidden = false; return; }
         fecharModal('modalGen'); Q.sujo = false; showToast('Gênero adicionado.', 'success'); await carregarDia(Q.data);

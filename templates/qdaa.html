@@ -44,7 +44,7 @@
                     <table class="tbl-qdaa" id="tblGen">
                         <thead><tr>
                             <th class="col-sel"><span class="sr-only">Fornecido</span></th>
-                            <th class="text-left">Artigo</th><th>Qnt tab</th><th>Ef Alim</th><th>Qnt cal</th><th>Qnt forn</th><th>Und</th><th><span class="sr-only">Ações</span></th>
+                            <th class="text-left">Artigo</th><th>Qnt tab</th><th>Refeições</th><th>Ef Alim</th><th>Qnt cal</th><th>Qnt forn</th><th>Und</th><th><span class="sr-only">Ações</span></th>
                         </tr></thead>
                         <tbody id="tbodyGen"></tbody>
                     </table>
@@ -119,10 +119,10 @@
                         <div><label for="genPC">Per capita</label><input id="genPC" class="input" inputmode="decimal" placeholder="0,000"></div>
                         <div><label for="genUnd">Unidade</label><input id="genUnd" class="input" value="kg" maxlength="8"></div>
                     </div>
-                    <div id="genRegraBox">
-                        <label for="genRegra">Efetivo usado no cálculo</label>
-                        <select id="genRegra" class="input">{% for k, rot in regras %}<option value="{{ k }}" {{ 'selected' if k == 'AJ' }}>{{ rot }}</option>{% endfor %}</select>
-                    </div>
+                    <fieldset class="arr-dias">
+                        <legend>Refeições em que costuma ser usado</legend>
+                        {% for k, rot, _ in meals %}<label class="check"><input type="checkbox" class="gen-ref" value="{{ k }}">{{ rot }}</label>{% endfor %}
+                    </fieldset>
                     <div class="alert-error" id="genErro" role="alert" hidden><div></div></div>
                     <div class="modal-actions">
                         <button type="button" class="btn btn-ghost" id="genCancelar">Cancelar</button>

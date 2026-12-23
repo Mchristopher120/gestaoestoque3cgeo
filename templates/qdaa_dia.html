@@ -105,12 +105,13 @@
         <p class="destaque pequeno">{{ d.ext|upper }}</p>
         <p class="sub curto">{{ d.semana|upper }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
         <table class="rt mapa">
-            <thead><tr><th class="l">Artigos</th><th>Qnt tab</th><th>Ef Alim</th><th>Qnt cal</th><th>Qnt forn</th><th>Und</th><th>Obs</th></tr></thead>
+            <thead><tr><th class="l">Artigos</th><th>Qnt tab</th><th>Refeições</th><th>Ef Alim</th><th>Qnt cal</th><th>Qnt forn</th><th>Und</th><th>Obs</th></tr></thead>
             <tbody>
                 {% for g in lista %}
                 <tr class="{{ 'forn' if g.fornecido is not none }}">
                     <th class="l" scope="row">{{ g.nome }}</th>
                     <td>{{ g.per_capita|br(3) if g.per_capita else '-' }}</td>
+                    <td>{{ g.refeicoes.replace(',', ' ') }}</td>
                     <td>{{ g.ef_alim|br(1 if g.ef_alim != g.ef_alim|round else 0) }}</td>
                     <td>{{ g.qnt_cal|br(2) if g.per_capita else '-' }}</td>
                     <td class="tot">{{ g.fornecido|br(2) if g.fornecido is not none else '' }}</td>
@@ -120,9 +121,9 @@
             </tbody>
         </table>
         {% if nota %}
-        <p class="nota"><strong>Etapas fornecidas segundo o vale de ração:</strong> açúcar, leite e pão. &nbsp; Café (C) = {{ t.refeicoes.cafe.total }} &nbsp;•&nbsp; [(A+J)/2] = {{ ((t.refeicoes.almoco.total + t.refeicoes.jantar.total) / 2)|br(1) }} &nbsp;•&nbsp; Café/2 + [(A+J)/4] = {{ (t.refeicoes.cafe.total / 2 + (t.refeicoes.almoco.total + t.refeicoes.jantar.total) / 4)|br(1) }}</p>
+        <p class="nota"><strong>Refeições:</strong> C = café, A = almoço, J = jantar, E = ceia. <strong>Etapas fornecidas segundo o vale de ração:</strong> açúcar, leite e pão. &nbsp; Café (C) = {{ t.refeicoes.cafe.total }} &nbsp;•&nbsp; [(A+J)/2] = {{ ((t.refeicoes.almoco.total + t.refeicoes.jantar.total) / 2)|br(1) }} &nbsp;•&nbsp; Café/2 + [(A+J)/4] = {{ (t.refeicoes.cafe.total / 2 + (t.refeicoes.almoco.total + t.refeicoes.jantar.total) / 4)|br(1) }}</p>
         {% else %}
-        <p class="nota">Ef Alim dos gêneros de QR: etapas completas do dia, salvo quando alterado no mapa.</p>
+        <p class="nota"><strong>Refeições:</strong> C = café, A = almoço, J = jantar, E = ceia. O Ef Alim sai dos arranchados das refeições em que o gênero foi usado.</p>
         {% endif %}
         <p class="local">{{ sig.sig_local }}, {{ d.ext }}.</p>
         {{ assina([(sig.sig_fisc, sig.sig_fisc_funcao or 'Fiscal Administrativo'), (sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador')]) }}

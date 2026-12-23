@@ -204,7 +204,8 @@ SCHEMA = [
         data TEXT NOT NULL,
         genero_id INTEGER NOT NULL,
         fornecido {REAL},
-        ef_alim {REAL})""",
+        ef_alim {REAL},
+        refeicoes TEXT)""",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_qdaa_dia ON qdaa_dia(data, genero_id)",
     f"""CREATE TABLE IF NOT EXISTS qr_tabelar (
         id {PK},
@@ -233,6 +234,11 @@ def init_db():
         for s in SCHEMA:
             con.execute(s)
         con.commit()
+        try:  # bancos criados antes: coluna das refeições usadas em cada dia
+            con.execute("ALTER TABLE qdaa_dia ADD COLUMN refeicoes TEXT")
+            con.commit()
+        except Exception:
+            con.rollback()
         _semear_qdaa(PgDb(con) if USE_POSTGRES else con)
         con.commit()
     finally:
@@ -1750,7 +1756,6 @@ def api_importar_saidas():
 # ============================================================================
 # QDAA — mapas do dia, grades e quantidade tabelar de QR (independentes do estoque)
 # ============================================================================
-REGRAS_EF = [("C", "Café (C)"), ("AJ", "Almoço e jantar [(A+J)/2]"), ("CAJ", "Café, almoço e jantar [C/2 + (A+J)/4]")]
 DOCS_DIA = [("vale", "Vale total de rações"), ("bi", "Nota para BI"), ("mapa", "Mapa de gêneros"), ("qr", "Mapa de gêneros de QR")]
 CFG_QDAA = {"val_rr": "1,26", "val_qr": "0,84"}
 
@@ -1767,18 +1772,33 @@ def filtro_br(v, casas=2):
     return t.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def ef_da_regra(regra, tot):
-    """Efetivo (Ef Alim) de cada gênero, a partir do arranchamento do dia."""
-    c = tot["refeicoes"]["cafe"]["total"]
-    a = tot["refeicoes"]["almoco"]["total"]
-    j = tot["refeicoes"]["jantar"]["total"]
-    if regra == "C":
-        return float(c)
-    if regra == "AJ":
-        return (a + j) / 2
-    if regra == "CAJ":
-        return c / 2 + (a + j) / 4
-    return float(tot["completas"]["total"])  # QR: padrão = etapas completas do dia
+MEALS = [("C", "Café", "cafe"), ("A", "Almoço", "almoco"), ("J", "Jantar", "jantar"), ("E", "Ceia", "ceia")]
+_LEGADO = {"C": "C", "AJ": "A,J", "CAJ": "C,A,J", "QR": "A,J"}
+
+
+def refeicoes_str(v):
+    """'C,A,J' (ordem fixa, sem repetir). Aceita também os códigos antigos (AJ, CAJ, QR)."""
+    v = _LEGADO.get(v, v) if isinstance(v, str) else ""
+    letras = {x.strip() for x in str(v).replace(";", ",").split(",")}
+    return ",".join(k for k, _, _ in MEALS if k in letras)
+
+
+def ef_das_refeicoes(refs, tot):
+    """Ef Alim a partir das refeições em que o gênero foi usado.
+    Café, almoço+jantar e ceia são três ocasiões; a ração do dia se divide igualmente entre as ocasiões usadas,
+    e dentro de almoço/jantar entre as refeições usadas. Reproduz a planilha: só café = C;
+    almoço e jantar = (A+J)/2; café + almoço + jantar = C/2 + (A+J)/4."""
+    usadas = set(refs.split(",")) if refs else set()
+    n = {k: tot["refeicoes"][c]["total"] for k, _, c in MEALS}
+    grupos = [g for g in (["C"], ["A", "J"], ["E"]) if any(m in usadas for m in g)]
+    if not grupos:
+        return 0.0
+    peso = 1 / len(grupos)
+    ef = 0.0
+    for g in grupos:
+        us = [m for m in g if m in usadas]
+        ef += peso * sum(n[m] for m in us) / len(us)
+    return round(ef, 4)
 
 
 def dia_qdaa(db, data):
@@ -1790,9 +1810,12 @@ def dia_qdaa(db, data):
     for g in db.execute("SELECT * FROM qdaa_generos WHERE ativo = 1 ORDER BY tipo, ordem, id").fetchall():
         g = dict(g)
         m = marc.get(g["id"])
+        g["refeicoes_padrao"] = refeicoes_str(g["regra"])
+        ov_ref = refeicoes_str(m["refeicoes"]) if m and m["refeicoes"] else ""
+        g["refeicoes"] = ov_ref or g["refeicoes_padrao"]
         ov = m["ef_alim"] if m else None
-        g["ef_padrao"] = ef_da_regra(g["regra"], tot)
-        g["ef_alim"] = ov if ov is not None else g["ef_padrao"]
+        g["ef_calc"] = ef_das_refeicoes(g["refeicoes"], tot)
+        g["ef_alim"] = ov if ov is not None else g["ef_calc"]
         g["ef_editado"] = ov is not None
         g["qnt_cal"] = round((g["per_capita"] or 0) * g["ef_alim"], 4)
         g["fornecido"] = m["fornecido"] if m else None
@@ -1813,7 +1836,7 @@ def cfg_qdaa(db):
 @app.route("/qdaa")
 def pag_qdaa():
     linhas = get_db().execute("SELECT * FROM qr_tabelar ORDER BY id").fetchall()
-    return render_template("qdaa.html", regras=REGRAS_EF, docs=DOCS_DIA, linhas=linhas)
+    return render_template("qdaa.html", meals=MEALS, docs=DOCS_DIA, linhas=linhas)
 
 
 @app.route("/api/qdaa/dia")
@@ -1840,13 +1863,15 @@ def api_qdaa_dia_salvar():
     if not isinstance(itens, list) or len(itens) > 500:
         return erro("Lista de itens inválida.")
     db = get_db()
-    ids = {r["id"] for r in db.execute("SELECT id FROM qdaa_generos").fetchall()}
+    padrao = {r["id"]: refeicoes_str(r["regra"]) for r in db.execute("SELECT id, regra FROM qdaa_generos").fetchall()}
+    ids = set(padrao)
     novos = []
     for it in itens:
         try:
             gid = int(it.get("id"))
             forn = it.get("fornecido")
             ef = it.get("ef_alim")
+            refs = refeicoes_str(it.get("refeicoes")) if it.get("refeicoes") else None
             forn = None if forn in (None, "") else parse_num(forn)
             ef = None if ef in (None, "") else parse_num(ef)
         except (ValueError, TypeError, AttributeError):
@@ -1855,14 +1880,17 @@ def api_qdaa_dia_salvar():
             continue
         if (forn is not None and (forn < 0 or forn > 1e7)) or (ef is not None and (ef < 0 or ef > 1e6)):
             return erro("Quantidade fora do limite.")
-        novos.append((gid, forn, ef))
+        novos.append((gid, forn, ef, refs))
     try:
         db.execute("DELETE FROM qdaa_dia WHERE data = ?", (data,))
         n = 0
-        for gid, forn, ef in novos:
-            if forn is None and ef is None:
+        for gid, forn, ef, refs in novos:
+            if refs == padrao[gid]:
+                refs = None  # igual ao padrão do gênero: não precisa guardar
+            if forn is None and ef is None and refs is None:
                 continue
-            db.execute("INSERT INTO qdaa_dia (data, genero_id, fornecido, ef_alim) VALUES (?, ?, ?, ?)", (data, gid, forn, ef))
+            db.execute("INSERT INTO qdaa_dia (data, genero_id, fornecido, ef_alim, refeicoes) VALUES (?, ?, ?, ?, ?)",
+                       (data, gid, forn, ef, refs))
             n += 1
         registrar(db, "EDITAR", "qdaa", None, None, f"Mapas de gêneros de {data_extenso(data)}: {n} gênero(s) fornecido(s)")
         db.commit()
@@ -1891,8 +1919,11 @@ def _gen_corpo(body, parcial=False):
         out["per_capita"] = pc
     if "unidade" in body:
         out["unidade"] = txt(body.get("unidade"), 8) or "kg"
-    if "regra" in body and body.get("regra") in ("C", "AJ", "CAJ"):
-        out["regra"] = body["regra"]
+    if "regra" in body or "refeicoes" in body:
+        r = refeicoes_str(body.get("refeicoes", body.get("regra")))
+        if not r:
+            raise ValueError("Marque ao menos uma refeição em que o gênero é usado.")
+        out["regra"] = r
     return out
 
 
@@ -1906,7 +1937,7 @@ def api_qdaa_genero_novo():
         return erro(str(e))
     db = get_db()
     prox = db.execute("SELECT COALESCE(MAX(ordem), 0) AS m FROM qdaa_generos WHERE tipo = ?", (tipo,)).fetchone()["m"] + 1
-    regra = "QR" if tipo == "QR" else c.get("regra", "AJ")
+    regra = c.get("regra", "A,J")
     db.execute("INSERT INTO qdaa_generos (tipo, nome, per_capita, unidade, regra, ordem) VALUES (?, ?, ?, ?, ?, ?)",
                (tipo, c["nome"], c.get("per_capita", 0.0), c.get("unidade", "kg"), regra, prox))
     registrar(db, "CRIAR", "qdaa", None, None, f"Gênero {c['nome']} ({'QR' if tipo == 'QR' else 'subsistência'})")
@@ -1929,8 +1960,6 @@ def api_qdaa_genero(gid):
         c = _gen_corpo(request.get_json(silent=True) or {}, parcial=True)
     except ValueError as e:
         return erro(str(e))
-    if g["tipo"] == "QR":
-        c.pop("regra", None)
     if c:
         db.execute("UPDATE qdaa_generos SET " + ", ".join(f"{k} = ?" for k in c) + " WHERE id = ?", list(c.values()) + [gid])
         registrar(db, "EDITAR", "qdaa", gid, None, f"Gênero {g['nome']}: " + ", ".join(f"{k} = {v}" for k, v in c.items()))

@@ -1771,3 +1771,10 @@ a.kpi:focus-visible, .btn:focus-visible { outline: 3px solid var(--primary); out
 .tabelar-wrap thead th { position: sticky; top: 0; }
 #tblTab td, #tblTab th { padding: 8px 12px; }
 .tbl-qdaa tbody tr[hidden], #tblTab tbody tr[hidden] { display: none; }
+.tbl-qdaa td.refs { white-space: nowrap; }
+.chip-ref { display: inline-flex; margin: 0 2px; cursor: pointer; }
+.chip-ref input { position: absolute; opacity: 0; width: 0; height: 0; }
+.chip-ref span { width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; border: 1px solid var(--border-strong); color: var(--muted); background: var(--input-bg); }
+.chip-ref.on span { background: var(--primary); border-color: var(--primary); color: #fff; }
+.chip-ref:focus-within span { box-shadow: var(--focus); }
