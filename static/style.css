@@ -1749,3 +1749,25 @@ a.kpi:focus-visible, .btn:focus-visible { outline: 3px solid var(--primary); out
   .arr-campos { grid-template-columns: 1fr; }
 }
 .arr-campos input { width: 100%; }
+
+/* ---- QDAA ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.spacer { flex: 1; }
+.qdaa-abas { margin-bottom: 16px; }
+.qdaa-resumo { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.qdaa-kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 16px; min-width: 96px; }
+.qdaa-kpi span { display: block; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; font-weight: 600; }
+.qdaa-kpi strong { font-size: 20px; color: var(--text); }
+.qdaa-kpi.destaque { background: var(--primary-bg); border-color: transparent; }
+.qdaa-kpi.destaque strong { color: var(--primary-dark); }
+.tbl-qdaa th, .tbl-qdaa td { text-align: center; }
+.tbl-qdaa td.text-left, .tbl-qdaa th.text-left { text-align: left; }
+.tbl-qdaa td { padding: 6px 10px; }
+.tbl-qdaa .input-qtde { width: 100%; max-width: 110px; margin: 0 auto; text-align: center; padding: 6px 8px; font-size: 14px; }
+.tbl-qdaa tbody tr.forn { background: var(--primary-bg); }
+.tbl-qdaa tbody tr.forn:hover { background: var(--primary-bg); }
+.tbl-qdaa td.acoes { width: 48px; }
+.tabelar-wrap { max-height: 560px; overflow: auto; }
+.tabelar-wrap thead th { position: sticky; top: 0; }
+#tblTab td, #tblTab th { padding: 8px 12px; }
+.tbl-qdaa tbody tr[hidden], #tblTab tbody tr[hidden] { display: none; }

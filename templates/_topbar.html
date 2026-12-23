@@ -17,6 +17,7 @@
         <a href="/estoque" class="nav-link {{ 'active' if pagina == 'estoque' }}" {% if pagina == 'estoque' %}aria-current="page"{% endif %}>{{ ico('package') }}Estoque<span class="nav-cont" id="navPend" hidden></span></a>
         <a href="/reposicao" class="nav-link {{ 'active' if pagina == 'reposicao' }}" {% if pagina == 'reposicao' %}aria-current="page"{% endif %}>{{ ico('chart-bar') }}Reposição</a>
         <a href="/arranchamento" class="nav-link {{ 'active' if pagina == 'arranchamento' }}" {% if pagina == 'arranchamento' %}aria-current="page"{% endif %}>{{ ico('tools-kitchen-2') }}Arranchamento</a>
+        <a href="/qdaa" class="nav-link {{ 'active' if pagina == 'qdaa' }}" {% if pagina == 'qdaa' %}aria-current="page"{% endif %}>{{ ico('file-spreadsheet') }}QDAA</a>
         <a href="/movimentacoes" class="nav-link {{ 'active' if pagina == 'movimentacoes' }}" {% if pagina == 'movimentacoes' %}aria-current="page"{% endif %}>{{ ico('arrows-exchange') }}Movimentações</a>
         <a href="/historico" class="nav-link {{ 'active' if pagina == 'historico' }}" {% if pagina == 'historico' %}aria-current="page"{% endif %}>{{ ico('history') }}Histórico</a>
         {% if outro_sistema %}<a href="/ir/empenhos" class="nav-link nav-sistema" title="Abrir o sistema de Empenhos (sem digitar a senha de novo)">{{ ico('receipt') }}<span class="nav-sistema-txt">Empenhos</span>{{ ico('external-link', 'ico ico-sai') }}</a>{% endif %}

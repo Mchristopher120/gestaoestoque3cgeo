@@ -1,0 +1,107 @@
+{% from '_rel_macros.html' import cabecalho, rodape, assina, barra %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grades — {{ rel.rotulo }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='relatorio.css') }}">
+    <style>@page { size: A4 landscape; margin: 0; }</style>
+</head>
+<body class="rel">
+{{ barra('/qdaa?aba=grades&mes=' ~ rel.mes, None) }}
+{% set refs = [('cafe', 'Café'), ('almoco', 'Almoço'), ('jantar', 'Jantar'), ('ceia', 'Ceia')] %}
+{% set titulo_mes = rel.rotulo[:1]|upper ~ rel.rotulo[1:] %}
+
+<section class="folha paisagem">
+    {{ cabecalho() }}
+    <div class="corpo">
+        <p class="tit">GRADE NUMÉRICA DE ETAPAS REDUZIDAS</p>
+        <p class="sub">{{ titulo_mes|upper }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
+        <div class="grade-par">
+            {% for ini, fim in [(0, metade), (metade, rel.dias|length)] %}
+            <table class="rt grade">
+                <thead><tr><th>Dia</th>{% for r, rot in refs %}<th>{{ rot }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                    {% for d in rel.dias[ini:fim] %}
+                    <tr class="{{ '' if d.preenchido else 'vazio' }}">
+                        <th scope="row">{{ '%02d' % d.dia }}</th>
+                        {% for r, rot in refs %}<td>{{ d.refeicoes[r].total if d.preenchido else '–' }}</td>{% endfor %}
+                    </tr>
+                    {% endfor %}
+                    <tr class="tot"><th scope="row">Soma</th>{% for r, rot in refs %}<td><strong>{{ (s1 if ini == 0 else s2)[r] }}</strong></td>{% endfor %}</tr>
+                </tbody>
+            </table>
+            {% endfor %}
+        </div>
+        <h2 class="secao" style="margin-top:4mm">SOMA DO MÊS</h2>
+        <table class="rt grade" style="max-width:120mm">
+            <thead><tr><th class="l">Refeição</th><th>Dia 01 a {{ '%02d' % metade }}</th><th>Dia {{ '%02d' % (metade + 1) }} em diante</th><th>Total</th></tr></thead>
+            <tbody>
+                {% for r, rot in refs %}
+                <tr><th class="l" scope="row">{{ rot }}</th><td>{{ s1[r] }}</td><td>{{ s2[r] }}</td><td class="tot">{{ s1[r] + s2[r] }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="local">{{ sig.sig_local }}, {{ emitido }}.</p>
+        {{ assina([(sig.sig_fisc, sig.sig_fisc_funcao or 'Fiscal Administrativo'), (sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador')]) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+
+<section class="folha paisagem">
+    {{ cabecalho() }}
+    <div class="corpo">
+        <p class="tit">GRADE NUMÉRICA DE ETAPAS COMPLETAS</p>
+        <p class="sub">{{ titulo_mes|upper }} &nbsp;•&nbsp; QUANTITATIVO</p>
+        <table class="rt grade">
+            <thead>
+                <tr><th rowspan="2">Dia</th><th colspan="4">Oficiais</th><th colspan="4">S Ten / Sgt</th><th colspan="4">Cb / Sd</th><th colspan="2">Civis 60%</th></tr>
+                <tr>{% for _ in range(2) %}<th>RR</th><th>RRM</th><th>R/2</th><th>AE</th>{% endfor %}<th>QR</th><th>QRM</th><th>R/2</th><th>AE</th><th>RR</th><th>QR</th></tr>
+            </thead>
+            <tbody>
+                {% for d in rel.dias %}
+                <tr class="{{ '' if d.preenchido else 'vazio' }}">
+                    <th scope="row">{{ '%02d' % d.dia }}</th>
+                    {% set c = d.completas %}
+                    <td>{{ c.of if d.preenchido else '–' }}</td><td>0</td><td>0</td><td>0</td>
+                    <td>{{ c.sgt if d.preenchido else '–' }}</td><td>0</td><td>0</td><td>0</td>
+                    <td>{{ c.cb if d.preenchido else '–' }}</td><td>0</td><td>0</td><td>0</td>
+                    <td>0</td><td>0</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr><th scope="row">Soma</th>
+                    <td>{{ soma.of }}</td><td>0</td><td>0</td><td>0</td>
+                    <td>{{ soma.sgt }}</td><td>0</td><td>0</td><td>0</td>
+                    <td>{{ soma.cb }}</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+            </tfoot>
+        </table>
+    </div>
+    {{ rodape(gerado) }}
+</section>
+
+<section class="folha paisagem">
+    {{ cabecalho() }}
+    <div class="corpo">
+        <p class="tit">QUADRO DE QUANTITATIVO E COMPLEMENTO DE NUMERÁRIOS</p>
+        <p class="sub">CONFORME PORT. 025/DGS, NOV 87 &nbsp;•&nbsp; {{ titulo_mes|upper }}</p>
+        <table class="rt">
+            <thead><tr><th class="l">Etapa</th><th>Of</th><th>S Ten / Sgt</th><th>Cb / Sd</th><th>Civil 60%</th><th>Soma</th><th>V. unitário</th><th>Valor total</th></tr></thead>
+            <tbody>
+                <tr><th class="l" scope="row">RR</th><td>{{ soma.of }}</td><td>{{ soma.sgt }}</td><td>X</td><td>X</td><td class="tot">{{ n_rr }}</td><td>R$ {{ val.val_rr|br(2) }}</td><td class="tot">R$ {{ v_rr|br(2) }}</td></tr>
+                <tr><th class="l" scope="row">QR</th><td>X</td><td>X</td><td>{{ soma.cb }}</td><td></td><td class="tot">{{ n_qr }}</td><td>R$ {{ val.val_qr|br(2) }}</td><td class="tot">R$ {{ v_qr|br(2) }}</td></tr>
+                {% for nome in ['RRM', 'QRM', 'QR 60%', 'RR 60%', 'R/2', 'AE', 'C. Reg', 'C. Esc', 'C. Fin'] %}
+                <tr class="vazio"><th class="l" scope="row">{{ nome }}</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>R$ –</td><td>R$ –</td></tr>
+                {% endfor %}
+            </tbody>
+            <tfoot><tr><th class="l" scope="row" colspan="7">VALOR TOTAL</th><td>R$ {{ (v_rr + v_qr)|br(2) }}</td></tr></tfoot>
+        </table>
+        <p class="local">{{ sig.sig_local }}, {{ emitido }}.</p>
+        {{ assina([(sig.sig_fisc, sig.sig_fisc_funcao or 'Fiscal Administrativo'), (sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador')]) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+</body>
+</html>

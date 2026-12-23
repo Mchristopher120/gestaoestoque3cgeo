@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% set pagina = 'qdaa' %}
+{% block titulo %}QDAA{% endblock %}
+{% block conteudo %}
+        <div class="page-head">
+            <div>
+                <h2 class="page-title">QDAA e mapas do dia</h2>
+                <p class="page-sub">Documentos preenchidos a partir do arranchamento, prontos para imprimir</p>
+            </div>
+        </div>
+
+        <div class="seg qdaa-abas" role="tablist" aria-label="Seções do QDAA">
+            <label><input type="radio" name="aba" value="dia" checked>Mapas do dia</label>
+            <label><input type="radio" name="aba" value="grades">Grades do mês</label>
+            <label><input type="radio" name="aba" value="tabelar">Quantidade tabelar de QR</label>
+        </div>
+
+        <!-- ================= MAPAS DO DIA ================= -->
+        <section id="abaDia">
+            <div class="card">
+                <div class="toolbar arr-dia">
+                    <button class="btn btn-secondary btn-sm" id="diaAnt" aria-label="Dia anterior">{{ ico('chevron-left') }}</button>
+                    <input type="date" id="qData" class="input" aria-label="Data">
+                    <button class="btn btn-secondary btn-sm" id="diaProx" aria-label="Próximo dia">{{ ico('chevron-right') }}</button>
+                    <button class="btn btn-ghost btn-sm" id="diaHoje">Hoje</button>
+                    <span class="arr-semana" id="qSemana"></span>
+                </div>
+                <div class="qdaa-resumo" id="qResumo"></div>
+                <div class="alert-error" id="qAviso" hidden><div></div></div>
+            </div>
+
+            <div class="card mt">
+                <div class="toolbar">
+                    <div class="seg" role="tablist" aria-label="Tipo de gênero">
+                        <label><input type="radio" name="tipo" value="SUBS" checked>Subsistência</label>
+                        <label><input type="radio" name="tipo" value="QR">Gêneros de QR</label>
+                    </div>
+                    <span class="count-badge" id="qContaForn">0 fornecidos</span>
+                    <span class="spacer"></span>
+                    <button class="btn btn-secondary btn-sm" id="btnCopiarForn" hidden></button>
+                    <button class="btn btn-secondary btn-sm" id="btnNovoGen">{{ ico('plus') }} Novo gênero</button>
+                </div>
+                <div class="table-wrap">
+                    <table class="tbl-qdaa" id="tblGen">
+                        <thead><tr>
+                            <th class="col-sel"><span class="sr-only">Fornecido</span></th>
+                            <th class="text-left">Artigo</th><th>Qnt tab</th><th>Ef Alim</th><th>Qnt cal</th><th>Qnt forn</th><th>Und</th><th><span class="sr-only">Ações</span></th>
+                        </tr></thead>
+                        <tbody id="tbodyGen"></tbody>
+                    </table>
+                </div>
+                <p class="muted small mt-small" id="qDica"></p>
+                <div class="arr-acoes">
+                    <button class="btn btn-primary" id="btnSalvarQ">{{ ico('device-floppy') }} Salvar o dia</button>
+                    <button class="btn btn-secondary btn-sm" id="btnLimparForn">Desmarcar todos</button>
+                </div>
+            </div>
+
+            <div class="card mt">
+                <h3 class="card-title">Imprimir</h3>
+                <p class="card-sub">Cada documento sai em uma folha A4 no padrão do 3º CGEO.</p>
+                <div class="arr-acoes">
+                    {% for k, rot in docs %}<a class="btn btn-secondary btn-sm" data-doc="{{ k }}" target="_blank" rel="noopener" href="#">{{ ico('printer') }} {{ rot }}</a>{% endfor %}
+                    <a class="btn btn-primary btn-sm" data-doc="vale,bi,mapa,qr" target="_blank" rel="noopener" href="#">{{ ico('printer') }} Os 4 documentos do dia</a>
+                    <a class="btn btn-secondary btn-sm" id="lnkMesTodos" target="_blank" rel="noopener" href="#">{{ ico('printer') }} Todos os dias do mês</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GRADES ================= -->
+        <section id="abaGrades" hidden>
+            <div class="card">
+                <div class="toolbar">
+                    <button class="btn btn-secondary btn-sm" id="gMesAnt" aria-label="Mês anterior">{{ ico('chevron-left') }}</button>
+                    <strong id="gMesRot" class="arr-mes-rot"></strong>
+                    <button class="btn btn-secondary btn-sm" id="gMesProx" aria-label="Próximo mês">{{ ico('chevron-right') }}</button>
+                    <span class="count-badge" id="gPreench">0 dias preenchidos</span>
+                </div>
+                <p class="muted">Gera a grade numérica de etapas reduzidas e de etapas completas do mês, mais o quadro de quantitativo e complemento de numerários. Os números vêm do arranchamento.</p>
+                <div class="arr-campos" style="max-width:520px">
+                    <div><label for="valRR">Valor unitário da RR (R$)</label><input id="valRR" class="input" inputmode="decimal"></div>
+                    <div><label for="valQR">Valor unitário da QR (R$)</label><input id="valQR" class="input" inputmode="decimal"></div>
+                </div>
+                <div class="arr-acoes">
+                    <button class="btn btn-secondary btn-sm" id="btnValores">Salvar valores</button>
+                    <a class="btn btn-primary btn-sm" id="lnkGrades" target="_blank" rel="noopener" href="#">{{ ico('printer') }} Imprimir grades do mês</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TABELAR ================= -->
+        <section id="abaTabelar" hidden>
+            <div class="card">
+                <div class="toolbar">
+                    <input type="search" id="tabBusca" class="input" placeholder="Buscar gênero de QR…" aria-label="Buscar gênero de QR">
+                    <span class="count-badge" id="tabConta">{{ linhas|length }} linhas</span>
+                    <span class="spacer"></span>
+                    <a class="btn btn-primary btn-sm" href="/qdaa/qr-tabelar" target="_blank" rel="noopener">{{ ico('printer') }} Imprimir tabela</a>
+                </div>
+                <div class="table-wrap tabelar-wrap">
+                    <table id="tblTab">
+                        <thead><tr><th class="text-left">Gênero</th><th class="text-left">Preparo</th><th class="text-left">Sugestão de uso</th><th>Per capita</th><th>Fator</th><th>Qtd tabelar</th></tr></thead>
+                        <tbody>
+                            {% for l in linhas %}
+                            <tr><td class="text-left"><strong>{{ l.genero }}</strong></td><td class="text-left">{{ l.preparo }}</td><td class="text-left">{{ l.uso }}</td><td>{{ l.per_capita }}</td><td>{{ l.fator }}</td><td>{{ l.calculada }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <div class="modal" id="modalGen" role="dialog" aria-modal="true" aria-labelledby="genTitulo">
+            <div class="modal-box">
+                <h3 id="genTitulo">Novo gênero</h3>
+                <form class="modal-body" id="formGen" autocomplete="off" novalidate>
+                    <label for="genNome">Nome</label><input id="genNome" class="input" maxlength="80">
+                    <div class="grid-2">
+                        <div><label for="genPC">Per capita</label><input id="genPC" class="input" inputmode="decimal" placeholder="0,000"></div>
+                        <div><label for="genUnd">Unidade</label><input id="genUnd" class="input" value="kg" maxlength="8"></div>
+                    </div>
+                    <div id="genRegraBox">
+                        <label for="genRegra">Efetivo usado no cálculo</label>
+                        <select id="genRegra" class="input">{% for k, rot in regras %}<option value="{{ k }}" {{ 'selected' if k == 'AJ' }}>{{ rot }}</option>{% endfor %}</select>
+                    </div>
+                    <div class="alert-error" id="genErro" role="alert" hidden><div></div></div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-ghost" id="genCancelar">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Adicionar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ url_for('static', filename='qdaa.js') }}"></script>
+{% endblock %}

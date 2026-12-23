@@ -1,0 +1,136 @@
+{% from '_rel_macros.html' import cabecalho, rodape, assina, barra %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QDAA — {{ 'mês ' ~ mes if mes else dias[0].ext }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='relatorio.css') }}">
+</head>
+<body class="rel">
+{{ barra('/qdaa' ~ ('?data=' ~ dias[0].data if not mes else ''), None) }}
+{% if not dias %}
+<div class="rel-aviso">Nenhum dia com arranchamento neste mês. Preencha o arranchamento primeiro.</div>
+{% endif %}
+{% for d in dias %}
+{% set t = d.tot %}
+{% set comp = t.completas %}
+{% if not d.existe %}<div class="rel-aviso">Não há arranchamento registrado em {{ d.ext }}; os quantitativos estão zerados.</div>{% endif %}
+
+{% if 'vale' in docs %}
+<section class="folha">
+    {{ cabecalho() }}
+    <div class="corpo">
+        <p class="tit">VALE TOTAL DE RAÇÕES PARA O DIA</p>
+        <p class="destaque">{{ d.ext|upper }}</p>
+        <p class="sub">{{ d.semana|upper }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
+        <h2 class="secao">ETAPAS COMPLETAS</h2>
+        <table class="rt">
+            <thead><tr><th class="l">Classe de efetivo</th><th>Tipo</th><th>3º CGEO</th><th>Outras OM</th><th>Soma</th></tr></thead>
+            <tbody>
+                <tr><th class="l" scope="row">Oficiais</th><td>RR</td><td>{{ comp.of }}</td><td>0</td><td class="tot">{{ comp.of }}</td></tr>
+                <tr><th class="l" scope="row">ST / Sgt</th><td>RR</td><td>{{ comp.sgt }}</td><td>0</td><td class="tot">{{ comp.sgt }}</td></tr>
+                <tr><th class="l" scope="row">Cb / Sd</th><td>QR</td><td>{{ comp.cb }}</td><td>0</td><td class="tot">{{ comp.cb }}</td></tr>
+            </tbody>
+            <tfoot><tr><th class="l" scope="row">Soma</th><td></td><td>{{ comp.total }}</td><td>0</td><td>{{ comp.total }}</td></tr></tfoot>
+        </table>
+        <h2 class="secao" style="margin-top:7mm">ETAPAS REDUZIDAS</h2>
+        <table class="rt">
+            <thead><tr><th class="l">Refeição</th><th>Tipo</th><th>3º CGEO</th><th>Outras OM</th><th>Soma</th></tr></thead>
+            <tbody>
+                {% for r, rot in refeicoes %}
+                <tr><th class="l" scope="row">{{ rot }}</th><td>QS</td><td>{{ t.refeicoes[r].total }}</td><td>0</td><td class="tot">{{ t.refeicoes[r].total }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="nota">Etapas completas: maior efetivo arranchado do dia em cada classe, entre café, almoço, jantar e ceia.</p>
+        <p class="local">{{ sig.sig_local }}, {{ d.ext }}.</p>
+        {{ assina([(sig.sig_fisc, sig.sig_fisc_funcao or 'Fiscal Administrativo'), (sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador')]) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endif %}
+
+{% if 'bi' in docs %}
+<section class="folha">
+    {{ cabecalho() }}
+    <div class="corpo">
+        <p class="tit">NOTA PARA BI SOBRE O ARRANCHAMENTO PARA O DIA</p>
+        <p class="destaque">{{ d.ext|upper }}</p>
+        <p class="sub">{{ d.semana|upper }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
+        <p class="par">1. A Fiscalização Administrativa providencie o saque dos seguintes quantitativos e complementos referentes às etapas completas:</p>
+        <div class="duas">
+            <div>
+                <h2 class="secao">A. QUANTITATIVOS</h2>
+                <table class="rt">
+                    <thead><tr><th class="l">Classe de efetivo</th><th>Tipo</th><th>Quantidade</th></tr></thead>
+                    <tbody>
+                        <tr><th class="l" scope="row">Oficiais</th><td>RR</td><td>{{ comp.of }}</td></tr>
+                        <tr><th class="l" scope="row">ST / Sgt</th><td>RR</td><td>{{ comp.sgt }}</td></tr>
+                        <tr><th class="l" scope="row">Cb / Sd</th><td>QR</td><td>{{ comp.cb }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div>
+                <h2 class="secao">B. COMPLEMENTO</h2>
+                <table class="rt">
+                    <thead><tr><th class="l">Tipo</th><th>Quantidade</th></tr></thead>
+                    <tbody>
+                        <tr><th class="l" scope="row">CF</th><td>{{ comp.total }}</td></tr>
+                        <tr><th class="l" scope="row">C Esc</th><td>0</td></tr>
+                        <tr><th class="l" scope="row">C Hosp</th><td>0</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <p class="par">2. O Serviço de Aprovisionamento confeccione as refeições correspondentes às seguintes etapas reduzidas (QS):</p>
+        <table class="rt">
+            <thead><tr>{% for r, rot in refeicoes %}<th>{{ rot }}</th>{% endfor %}</tr></thead>
+            <tbody><tr>{% for r, rot in refeicoes %}<td class="tot">{{ t.refeicoes[r].total }}</td>{% endfor %}</tr></tbody>
+        </table>
+        <p class="par">3. Fiscal de Sobras e Resíduos: ______________________________________________</p>
+        <p class="local">{{ sig.sig_local }}, {{ d.ext }}.</p>
+        {{ assina([(sig.sig_od, sig.sig_od_funcao or 'Ordenador de Despesas'), (sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador')]) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endif %}
+
+{% for chave, titulo, lista, nota in [('mapa', 'MAPA DE GÊNEROS FORNECIDO PARA O DIA', d.subs, True), ('qr', 'MAPA DE GÊNEROS DE QR FORNECIDO PARA O DIA', d.qr, False)] %}
+{% if chave in docs %}
+<section class="folha">
+    {{ cabecalho() }}
+    <div class="corpo compacto">
+        <p class="tit">{{ titulo }}</p>
+        <p class="destaque pequeno">{{ d.ext|upper }}</p>
+        <p class="sub curto">{{ d.semana|upper }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
+        <table class="rt mapa">
+            <thead><tr><th class="l">Artigos</th><th>Qnt tab</th><th>Ef Alim</th><th>Qnt cal</th><th>Qnt forn</th><th>Und</th><th>Obs</th></tr></thead>
+            <tbody>
+                {% for g in lista %}
+                <tr class="{{ 'forn' if g.fornecido is not none }}">
+                    <th class="l" scope="row">{{ g.nome }}</th>
+                    <td>{{ g.per_capita|br(3) if g.per_capita else '-' }}</td>
+                    <td>{{ g.ef_alim|br(1 if g.ef_alim != g.ef_alim|round else 0) }}</td>
+                    <td>{{ g.qnt_cal|br(2) if g.per_capita else '-' }}</td>
+                    <td class="tot">{{ g.fornecido|br(2) if g.fornecido is not none else '' }}</td>
+                    <td>{{ g.unidade }}</td><td></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% if nota %}
+        <p class="nota"><strong>Etapas fornecidas segundo o vale de ração:</strong> açúcar, leite e pão. &nbsp; Café (C) = {{ t.refeicoes.cafe.total }} &nbsp;•&nbsp; [(A+J)/2] = {{ ((t.refeicoes.almoco.total + t.refeicoes.jantar.total) / 2)|br(1) }} &nbsp;•&nbsp; Café/2 + [(A+J)/4] = {{ (t.refeicoes.cafe.total / 2 + (t.refeicoes.almoco.total + t.refeicoes.jantar.total) / 4)|br(1) }}</p>
+        {% else %}
+        <p class="nota">Ef Alim dos gêneros de QR: etapas completas do dia, salvo quando alterado no mapa.</p>
+        {% endif %}
+        <p class="local">{{ sig.sig_local }}, {{ d.ext }}.</p>
+        {{ assina([(sig.sig_fisc, sig.sig_fisc_funcao or 'Fiscal Administrativo'), (sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador')]) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endif %}
+{% endfor %}
+{% endfor %}
+</body>
+</html>

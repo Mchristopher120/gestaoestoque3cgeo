@@ -1,0 +1,29 @@
+{# Peças comuns dos documentos impressos do 3º CGEO (mesmo padrão do pedido de material). #}
+{% macro cabecalho() %}
+    <header class="banner">
+        <img class="brasao" src="{{ url_for('static', filename='img/3cgeo.png') }}" alt="">
+        <div class="banner-txt">
+            <small>EXÉRCITO BRASILEIRO</small>
+            <strong>3º CENTRO DE GEOINFORMAÇÃO</strong>
+        </div>
+        <img class="ornam" src="{{ url_for('static', filename='img/logistica.png') }}" alt="">
+    </header>
+    <div class="filete"></div>
+{% endmacro %}
+{% macro rodape(gerado) %}
+    <footer class="rodape">3º CENTRO DE GEOINFORMAÇÃO &nbsp;•&nbsp; Setor de Aprovisionamento &nbsp;•&nbsp; Doc. gerado automaticamente em {{ gerado }}</footer>
+{% endmacro %}
+{% macro assina(blocos) %}
+    <div class="assina">
+        {% for nome, funcao in blocos %}
+        <div><div class="linha">{{ nome }}</div><div class="fn">{{ funcao }}</div></div>
+        {% endfor %}
+    </div>
+{% endmacro %}
+{% macro barra(voltar, dica) %}
+<div class="rel-barra">
+    <button type="button" onclick="window.print()">Imprimir / salvar em PDF</button>
+    <a class="sec" href="{{ voltar }}">Voltar</a>
+    <span class="dica">{{ dica or 'Na janela de impressão, escolha “Salvar como PDF” para gerar o arquivo.' }}</span>
+</div>
+{% endmacro %}

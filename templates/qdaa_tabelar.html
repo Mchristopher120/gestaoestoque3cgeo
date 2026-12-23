@@ -1,0 +1,29 @@
+{% from '_rel_macros.html' import cabecalho, rodape, barra %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantidade tabelar de QR</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='relatorio.css') }}">
+</head>
+<body class="rel">
+{{ barra('/qdaa?aba=tabelar', None) }}
+<section class="folha livre">
+    {{ cabecalho() }}
+    <div class="corpo">
+        <p class="tit">QUANTIDADE TABELAR DE GÊNEROS DE QR</p>
+        <p class="sub">PER CAPITA × FATOR DE CORREÇÃO</p>
+        <table class="rt tabelar">
+            <thead><tr><th>Gênero de QR</th><th>Modo de preparo</th><th>Sugestão de uso</th><th>Per capita</th><th>Fator</th><th>Qtd tabelar</th></tr></thead>
+            <tbody>
+                {% for l in linhas %}
+                <tr><th scope="row" class="l">{{ l.genero }}</th><td>{{ l.preparo }}</td><td>{{ l.uso }}</td><td class="c">{{ l.per_capita }}</td><td class="c">{{ l.fator }}</td><td class="c">{{ l.calculada }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ rodape(gerado) }}
+</section>
+</body>
+</html>

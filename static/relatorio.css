@@ -100,3 +100,28 @@ table.rt.mes thead th { font-size: 8.5px; }
 table.rt.mes th, table.rt.mes td { padding: 0.6px 3px; }
 .folha.paisagem .assina { margin-top: 5mm; }
 .folha.paisagem .local { margin-top: 2mm; }
+
+/* ===== QDAA: mapas do dia, grades e tabelar ===== */
+.par { margin: 5mm 0 2mm; font-size: 12.5px; line-height: 1.5; }
+.duas { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8mm; }
+.destaque.pequeno { font-size: 18px; margin: 0; }
+.sub.curto { margin: 1mm 0 3mm; }
+.corpo.compacto { padding-top: 4mm; }
+.corpo.compacto .tit { margin: 1mm 0; }
+table.rt.mapa { font-size: 10.5px; margin: 1mm 0; }
+table.rt.mapa th, table.rt.mapa td { padding: 2.2px 6px; }
+table.rt.mapa thead th { font-size: 9px; }
+table.rt.mapa tr.forn td.tot, table.rt.mapa tr.forn th { background: #eef2fb; }
+table.rt.mapa tr.forn th { color: var(--navy); }
+.corpo.compacto .local { margin-top: 3mm; font-size: 11px; }
+.corpo.compacto .assina { margin-top: 9mm; }
+.corpo.compacto .nota { font-size: 10px; margin: 1.5mm 0; }
+table.rt.grade { font-size: 10px; }
+table.rt.grade th, table.rt.grade td { padding: 1.5px 3px; }
+table.rt.grade thead th { font-size: 8.5px; }
+.grade-par { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; }
+.folha.paisagem .secao { margin-top: 2mm; font-size: 11px; }
+table.rt.tabelar { font-size: 10px; }
+table.rt.tabelar th, table.rt.tabelar td { padding: 2px 5px; text-align: left; }
+table.rt.tabelar td.c { text-align: center; }
+@media print { .folha { page-break-inside: avoid; } table.rt.tabelar tr { page-break-inside: avoid; } .folha.livre { page-break-inside: auto; } }
