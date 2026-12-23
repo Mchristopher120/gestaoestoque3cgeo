@@ -125,3 +125,22 @@ table.rt.tabelar { font-size: 10px; }
 table.rt.tabelar th, table.rt.tabelar td { padding: 2px 5px; text-align: left; }
 table.rt.tabelar td.c { text-align: center; }
 @media print { .folha { page-break-inside: avoid; } table.rt.tabelar tr { page-break-inside: avoid; } .folha.livre { page-break-inside: auto; } }
+
+/* ===== Fichas, controle, QDAA ===== */
+table.rt.ficha-cab { font-size: 10.5px; margin: 1mm 0 2mm; }
+table.rt.ficha-cab th, table.rt.ficha-cab td { padding: 3px 8px; border-color: #c9ccd6; }
+table.rt.ficha-cab th { background: #e9edf7; color: var(--navy); }
+table.rt.ficha-cab span { font-weight: 400; color: #111; }
+table.rt.ficha { font-size: 9.5px; }
+table.rt.ficha th, table.rt.ficha td { padding: 1.4px 5px; }
+table.rt.ficha td.l { text-align: left; }
+table.rt.ficha tr.ini td { background: #f4f6fb; font-style: italic; }
+td.neg, .neg { color: #b42318 !important; }
+table.rt.controle { font-size: 7.5px; }
+table.rt.controle th, table.rt.controle td { padding: 0.5px 2px; }
+table.rt.controle thead th { font-size: 7px; text-transform: none; letter-spacing: 0; }
+table.rt.qdaa-tab { font-size: 9.5px; }
+table.rt.qdaa-tab th, table.rt.qdaa-tab td { padding: 1.5px 5px; }
+table.rt.qdaa-tab tr.soma th, table.rt.qdaa-tab tr.soma td { background: #e9edf7; color: var(--navy); font-weight: 700; }
+.qd-info table th.l { font-weight: 600; }
+.folha.paisagem .corpo { padding-top: 2mm; }

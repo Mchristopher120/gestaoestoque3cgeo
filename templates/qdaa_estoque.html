@@ -1,0 +1,206 @@
+{% from '_rel_macros.html' import cabecalho, rodape, assina, barra %}
+{% macro n(v, c=2) %}{{ v|br(c) }}{% endmacro %}
+{% macro z(v, c=2) %}{% if v %}{{ v|br(c) }}{% endif %}{% endmacro %}
+{% macro dt(iso) %}{% if iso %}{{ iso[8:10] }}/{{ iso[5:7] }}/{{ iso[:4] }}{% endif %}{% endmacro %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QDAA — {{ q.rotulo }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='relatorio.css') }}">
+</head>
+<body class="rel">
+{{ barra('/qdaa?aba=estoque&mes=' ~ q.mes, None) }}
+{% set titulo_mes = (q.rotulo[:1]|upper ~ q.rotulo[1:]) %}
+{% set blocos_fisc = [(sig.sig_fisc, sig.sig_fisc_funcao or 'Fiscal Administrativo'), (sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador')] %}
+
+{# ================= INÍCIO – MÊS ANTERIOR ================= #}
+{% if 'inicio' in docs %}
+<section class="folha livre">
+    {{ cabecalho() }}
+    <div class="corpo compacto">
+        <p class="tit">EXISTÊNCIA DO MÊS ANTERIOR E FS</p>
+        <p class="sub curto">{{ titulo_mes|upper }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
+        <table class="rt mapa">
+            <thead><tr><th class="l">Artigo</th><th>Und</th><th>Saldo mês anterior</th><th>FS</th></tr></thead>
+            <tbody>
+                {% for f in q.fichas %}
+                <tr><th class="l" scope="row">{{ f.g.nome }}</th><td>{{ f.g.unidade }}</td><td class="tot">{{ n(f.saldo_ant) }}</td><td>{{ n(f.grupo.fc, 0) if f.grupo.fc else '-' }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="nota">FS = fator de consumo informado pela RM, usado como nível de segurança.</p>
+        <p class="local">{{ sig.sig_local }}, {{ emitido }}.</p>
+        {{ assina(blocos_fisc) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endif %}
+
+{# ================= GUIAS DE FORNECIMENTO ================= #}
+{% if 'guias' in docs %}
+<section class="folha livre">
+    {{ cabecalho() }}
+    <div class="corpo compacto">
+        <p class="tit">GUIAS DE FORNECIMENTO — RECEBIMENTOS</p>
+        <p class="sub curto">{{ titulo_mes|upper }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
+        {% if not guias %}<p class="par">Nenhuma guia de fornecimento registrada no mês.</p>{% endif %}
+        {% for g in guias %}
+        <h2 class="secao" style="margin-top:4mm">GF {{ g.nr }} — {{ dt(g.data) }}{% if g.observacoes %} <small style="font-weight:400;color:#555">• {{ g.observacoes }}</small>{% endif %}</h2>
+        <table class="rt mapa">
+            <thead><tr><th class="l">Artigo</th><th>Qtd</th><th>Und</th><th>Lote</th><th>Validade</th></tr></thead>
+            <tbody>{% for i in g.itens %}<tr><th class="l" scope="row">{{ i.nome }}</th><td class="tot">{{ n(i.qtd) }}</td><td>{{ i.unidade }}</td><td>{{ i.lote }}</td><td>{{ dt(i.validade) }}</td></tr>{% endfor %}</tbody>
+        </table>
+        {% endfor %}
+        <h2 class="secao" style="margin-top:6mm">Σ RECEBIMENTO DO MÊS</h2>
+        <table class="rt mapa">
+            <thead><tr><th class="l">Artigo</th><th>Recebido</th><th>Und</th></tr></thead>
+            <tbody>{% for f in q.fichas if f.recebido %}<tr><th class="l" scope="row">{{ f.g.nome }}</th><td class="tot">{{ n(f.recebido) }}</td><td>{{ f.g.unidade }}</td></tr>{% endfor %}</tbody>
+        </table>
+        <p class="local">{{ sig.sig_local }}, {{ emitido }}.</p>
+        {{ assina(blocos_fisc) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endif %}
+
+{# ================= FICHAS ================= #}
+{% if 'ficha' in docs %}
+{% for f in q.fichas %}
+<section class="folha">
+    {{ cabecalho() }}
+    <div class="corpo compacto">
+        <p class="tit">FICHA DE ESTOQUE DE MATERIAL DE CONSUMO</p>
+        <table class="rt ficha-cab">
+            <tr><th class="l">Nº {{ '%05d' % f.num }}</th><th class="l">Conta contábil: <span>{{ om.conta_contabil }}</span></th></tr>
+            <tr><td class="l">3º Centro de Geoinformação</td><td class="l">Conta corrente: <span>{{ om.conta_corrente }}</span></td></tr>
+            <tr><td class="l">Setor de Aprovisionamento — Depósito de Gêneros Alimentícios</td><td class="l">Nomenclatura: <strong>{{ f.g.nome }}</strong></td></tr>
+            <tr><td class="l">Mês: {{ titulo_mes }}</td><td class="l">Unidade: <strong>{{ f.g.unidade }}</strong> &nbsp;•&nbsp; Nível mínimo: ______ &nbsp; Nível máximo: ______</td></tr>
+        </table>
+        <table class="rt mapa ficha">
+            <thead><tr><th>Data</th><th>Documento</th><th>Entrada</th><th>Saída</th><th>Outros (saída)</th><th>Existência</th><th>Preço unit.</th><th>Obs</th></tr></thead>
+            <tbody>
+                <tr class="ini"><td>—</td><td class="l">Saldo mês anterior</td><td></td><td></td><td></td><td class="tot">{{ n(f.saldo_ant) }}</td><td></td><td></td></tr>
+                {% for l in f.linhas %}
+                <tr><td>{{ '%02d' % l.dia }}/{{ q.mes[5:7] }}/{{ q.mes[2:4] }}</td><td>{{ l.doc }}</td><td>{{ z(l.ent) }}</td><td>{{ z(l.sai) }}</td><td>{{ z(l.out) }}</td>
+                    <td class="tot {{ 'neg' if l.exis < 0 }}">{{ n(l.exis) }}</td><td></td><td></td></tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr><th colspan="2" class="l">Totais do mês</th><td>{{ n(f.recebido) }}</td><td>{{ n(f.consumo) }}</td><td>{{ n(f.outros) }}</td><td class="{{ 'neg' if f.final < 0 }}">{{ n(f.final) }}</td><td colspan="2"></td></tr>
+            </tfoot>
+        </table>
+        <p class="nota"><strong>Consumo total:</strong> {{ n(f.consumo + f.outros) }} {{ f.g.unidade }} &nbsp;•&nbsp; <strong>FS:</strong> {{ n(f.grupo.fc, 0) if f.grupo.fc else '-' }} &nbsp;•&nbsp; <strong>Valor restante SIS:</strong> {{ n(f.final) }}</p>
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endfor %}
+{% endif %}
+
+{# ================= CONTROLE DE ESTOQUE ================= #}
+{% if 'controle' in docs %}
+{% for secao, titulo_sec in [('SECOS', 'ARTIGOS SECOS E REFRIGERADOS'), ('FRIGO', 'CARNES E FRIGORIFICADOS')] %}
+{% set fs = q.fichas|selectattr('grupo.secao', 'equalto', secao)|list %}
+{% if fs %}
+<section class="folha paisagem">
+    {{ cabecalho() }}
+    <div class="corpo">
+        <p class="tit">CONTROLE GERAL DE DEPÓSITO — {{ titulo_sec }}</p>
+        <p class="sub">{{ titulo_mes|upper }} &nbsp;•&nbsp; CONTA CONTÁBIL {{ om.conta_contabil }} &nbsp;•&nbsp; {{ om.conta_corrente|upper }}</p>
+        <table class="rt grade controle">
+            <thead><tr><th>Data</th>{% for f in fs %}<th>{{ f.g.nome }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for d in q.datas %}{% set i = loop.index0 %}
+                <tr><th scope="row">{{ '%02d' % (i + 1) }}</th>{% for f in fs %}{% set v = f.linhas[i].exis %}<td class="{{ 'neg' if v < 0 }}">{{ n(v, 2 if v != v|round else 0) }}</td>{% endfor %}</tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endif %}
+{% endfor %}
+{% endif %}
+
+{# ================= QDAA ================= #}
+{% if 'qdaa' in docs %}
+<section class="folha livre">
+    {{ cabecalho() }}
+    <div class="corpo compacto">
+        <p class="tit">QUADRO DEMONSTRATIVO DE ATIVIDADE DE APROVISIONAMENTO</p>
+        <p class="sub curto">MÊS DE REFERÊNCIA: {{ q.rotulo[:q.rotulo.index(' ')]|upper }} &nbsp;•&nbsp; DADOS CONSOLIDADOS EM: {{ consolidado|upper }}</p>
+        <div class="duas qd-info">
+            <div>
+                <h2 class="secao">INFORMAÇÕES DA OM</h2>
+                <table class="rt mapa">
+                    <tbody>
+                        <tr><th class="l" scope="row">Efetivo pronto na OM</th><td>{{ om.efetivo or '-' }}</td></tr>
+                        <tr><th class="l" scope="row">Capacidade de armazenagem — secos (t)</th><td>{{ om.cap_secos or '-' }}</td></tr>
+                        <tr><th class="l" scope="row">Tonelagem disponível — secos</th><td>{{ om.disp_secos or '-' }}</td></tr>
+                        <tr><th class="l" scope="row">Capacidade de armazenagem — frigorificados</th><td>{{ om.cap_frigo or '-' }}</td></tr>
+                        <tr><th class="l" scope="row">Tonelagem disponível — frigorificados</th><td>{{ om.disp_frigo or '-' }}</td></tr>
+                    </tbody>
+                </table>
+                {% if om.ap1_om or om.ap2_om or om.ap3_om %}
+                <table class="rt mapa" style="margin-top:2mm"><thead><tr><th class="l">Apoiados de outras OM</th><th>Efetivo</th><th>Dias apoiados</th></tr></thead><tbody>
+                    {% for k in ('ap1', 'ap2', 'ap3') %}{% if om[k ~ '_om'] %}<tr><th class="l" scope="row">{{ om[k ~ '_om'] }}</th><td>{{ om[k ~ '_ef'] }}</td><td>{{ om[k ~ '_dias'] }}</td></tr>{% endif %}{% endfor %}
+                </tbody></table>
+                {% endif %}
+            </div>
+            <div>
+                <h2 class="secao">ΣETAPAS CONSUMIDAS</h2>
+                <table class="rt mapa"><tbody>
+                    <tr><th class="l" scope="row">Café</th><td class="tot">{{ n(q.etapas.cafe, 0) }}</td></tr>
+                    <tr><th class="l" scope="row">Almoço</th><td class="tot">{{ n(q.etapas.almoco, 0) }}</td></tr>
+                    <tr><th class="l" scope="row">Jantar</th><td class="tot">{{ n(q.etapas.jantar, 0) }}</td></tr>
+                    <tr><th class="l" scope="row">Ceia</th><td class="tot">{{ n(q.etapas.ceia, 0) }}</td></tr>
+                </tbody></table>
+            </div>
+        </div>
+        {% for secao, titulo_sec in [('SECOS', 'ARTIGOS DE SUBSISTÊNCIA'), ('FRIGO', 'FRIGORIFICADOS E REFRIGERADOS')] %}
+        <h2 class="secao" style="margin-top:3mm">{{ titulo_sec }}</h2>
+        <table class="rt mapa qdaa-tab">
+            <thead><tr><th class="l">Artigos</th><th>Saldo anterior</th><th>Recebido</th><th>Consumo</th><th>Qnt atual</th><th>FC</th><th>Suprido até</th><th>Ni Seg</th><th>% Ni Seg utilizado</th></tr></thead>
+            <tbody>
+                {% for gr in q.grupos_q if gr.secao == secao %}
+                {% for f in gr.fichas %}
+                <tr><th class="l" scope="row">{{ f.g.nome }}</th><td>{{ z(f.saldo_ant) }}</td><td>{{ z(f.recebido) }}</td><td>{{ z(f.consumo + f.outros) }}</td><td class="{{ 'neg' if f.final < 0 }}">{{ n(f.final) }}</td><td colspan="4"></td></tr>
+                {% endfor %}
+                <tr class="soma"><th class="l" scope="row">SOMA {{ gr.nome|upper }}</th><td>{{ n(gr.ant) }}</td><td>{{ n(gr.rec) }}</td><td>{{ n(gr.cons) }}</td><td class="{{ 'neg' if gr.atual < 0 }}">{{ n(gr.atual) }}</td>
+                    <td>{{ n(gr.fc, 0) if gr.fc else '-' }}</td><td>{{ dt(gr.ate) if gr.ate else '-' }}</td><td>{{ n(gr.fc, 0) if gr.fc else '-' }}</td><td>{{ (gr.pct|br(2) ~ '%') if gr.pct is not none else '-' }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endfor %}
+        <p class="nota"><strong>Suprido até:</strong> estimativa pela quantidade atual e pelo consumo médio dos dias com consumo. <strong>% Ni Seg utilizado:</strong> 1 − (quantidade atual ÷ FC).</p>
+        <p class="local">{{ sig.sig_local }}, {{ emitido }}.</p>
+        {{ assina([(sig.sig_aprov, sig.sig_aprov_funcao or 'Aprovisionador'), (sig.sig_fisc, sig.sig_fisc_funcao or 'Fiscal Administrativo'), (sig.sig_od, sig.sig_od_funcao or 'Ordenador de Despesas')]) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endif %}
+
+{# ================= RESUMO ================= #}
+{% if 'resumo' in docs %}
+<section class="folha livre">
+    {{ cabecalho() }}
+    <div class="corpo compacto">
+        <p class="tit">RESUMO DO QDAA</p>
+        <p class="sub curto">{{ titulo_mes|upper }} &nbsp;•&nbsp; SETOR DE APROVISIONAMENTO</p>
+        <table class="rt mapa">
+            <thead><tr><th class="l">Artigo</th><th>Und</th><th>Saldo anterior</th><th>Consumido</th><th>Recebido</th><th>Existente</th></tr></thead>
+            <tbody>
+                {% for f in q.fichas %}
+                <tr><th class="l" scope="row">{{ f.g.nome }}</th><td>{{ f.g.unidade }}</td><td>{{ n(f.saldo_ant) }}</td><td>{{ n(f.consumo + f.outros) }}</td><td>{{ n(f.recebido) }}</td><td class="tot {{ 'neg' if f.final < 0 }}">{{ n(f.final) }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="local">{{ sig.sig_local }}, {{ emitido }}.</p>
+        {{ assina(blocos_fisc) }}
+    </div>
+    {{ rodape(gerado) }}
+</section>
+{% endif %}
+</body>
+</html>

@@ -11,6 +11,7 @@
 
         <div class="seg qdaa-abas" role="tablist" aria-label="Seções do QDAA">
             <label><input type="radio" name="aba" value="dia" checked>Mapas do dia</label>
+            <label><input type="radio" name="aba" value="estoque">Estoque do mês</label>
             <label><input type="radio" name="aba" value="grades">Grades do mês</label>
             <label><input type="radio" name="aba" value="tabelar">Quantidade tabelar de QR</label>
         </div>
@@ -67,6 +68,75 @@
             </div>
         </section>
 
+        <!-- ================= ESTOQUE DO MÊS ================= -->
+        <section id="abaEstoque" hidden>
+            <div class="card">
+                <div class="toolbar">
+                    <button class="btn btn-secondary btn-sm" id="eMesAnt" aria-label="Mês anterior">{{ ico('chevron-left') }}</button>
+                    <strong id="eMesRot" class="arr-mes-rot"></strong>
+                    <button class="btn btn-secondary btn-sm" id="eMesProx" aria-label="Próximo mês">{{ ico('chevron-right') }}</button>
+                    <span class="spacer"></span>
+                    <button class="btn btn-secondary btn-sm" id="btnTrazer">Trazer saldo do fim do mês anterior</button>
+                </div>
+                <p class="muted">A saída de cada produto vem dos mapas do dia (quantidade fornecida). Você lança aqui o saldo do mês anterior, as guias de fornecimento (entradas) e outras saídas, se houver. As fichas, o controle, o QDAA e o resumo se preenchem sozinhos.</p>
+                <div class="table-wrap">
+                    <table class="tbl-qdaa" id="tblEst">
+                        <thead><tr><th class="text-left">Produto</th><th>Und</th><th>Saldo mês anterior</th><th>Recebido</th><th>Consumido</th><th>Outras saídas</th><th>Existente</th></tr></thead>
+                        <tbody id="tbodyEst"></tbody>
+                    </table>
+                </div>
+                <div class="arr-acoes"><button class="btn btn-primary" id="btnSalvarSaldo">{{ ico('device-floppy') }} Salvar saldos</button></div>
+            </div>
+
+            <div class="grid-2 mt">
+                <div class="card">
+                    <div class="toolbar"><h3 class="card-title" style="margin:0">Guias de fornecimento</h3><span class="spacer"></span>
+                        <button class="btn btn-primary btn-sm" id="btnNovaGuia">{{ ico('plus') }} Nova guia</button></div>
+                    <div id="listaGuias" class="lista-simples"></div>
+                </div>
+                <div class="card">
+                    <div class="toolbar"><h3 class="card-title" style="margin:0">Outras saídas</h3><span class="spacer"></span>
+                        <button class="btn btn-secondary btn-sm" id="btnNovoOutro">{{ ico('plus') }} Lançar</button></div>
+                    <div id="listaOutros" class="lista-simples"></div>
+                </div>
+            </div>
+
+            <details class="card mt">
+                <summary class="card-title" style="cursor:pointer">Dados da OM e fator de consumo (FC)</summary>
+                <div class="arr-campos mt-small">
+                    <div><label for="omEfetivo">Efetivo pronto na OM</label><input id="omEfetivo" class="input" data-om="efetivo"></div>
+                    <div><label for="omContaC">Conta contábil</label><input id="omContaC" class="input" data-om="conta_contabil"></div>
+                    <div><label for="omCapS">Capacidade de secos (t)</label><input id="omCapS" class="input" data-om="cap_secos"></div>
+                    <div><label for="omDispS">Disponível — secos</label><input id="omDispS" class="input" data-om="disp_secos"></div>
+                    <div><label for="omCapF">Capacidade de frigorificados (t)</label><input id="omCapF" class="input" data-om="cap_frigo"></div>
+                    <div><label for="omDispF">Disponível — frigorificados</label><input id="omDispF" class="input" data-om="disp_frigo"></div>
+                    <div><label for="omCC">Conta corrente</label><input id="omCC" class="input" data-om="conta_corrente"></div>
+                    <div></div>
+                    {% for k in ('ap1', 'ap2', 'ap3') %}
+                    <div><label>Apoiado {{ loop.index }} — OM</label><input class="input" data-om="{{ k }}_om" placeholder="ex.: HTO"></div>
+                    <div class="duas-col"><div><label>Efetivo</label><input class="input" data-om="{{ k }}_ef"></div><div><label>Dias apoiados</label><input class="input" data-om="{{ k }}_dias"></div></div>
+                    {% endfor %}
+                </div>
+                <h4 class="mt-small" style="font-size:13px;color:var(--muted)">Fator de consumo (FC) por grupo, informado pela RM</h4>
+                <div class="arr-campos" id="gruposFC"></div>
+                <button class="btn btn-secondary btn-sm mt-small" id="btnSalvarOM">Salvar dados da OM</button>
+            </details>
+
+            <div class="card mt">
+                <h3 class="card-title">Imprimir</h3>
+                <p class="card-sub">Documentos do mês selecionado, no padrão do 3º CGEO.</p>
+                <div class="arr-acoes">
+                    {% for k, rot in docs_estoque %}<a class="btn {{ 'btn-secondary' }} btn-sm" data-edoc="{{ k }}" target="_blank" rel="noopener" href="#">{{ ico('printer') }} {{ rot }}</a>{% endfor %}
+                    <a class="btn btn-primary btn-sm" data-edoc="inicio,guias,ficha,controle,qdaa,resumo" target="_blank" rel="noopener" href="#">{{ ico('printer') }} Tudo de uma vez</a>
+                </div>
+                <div class="toolbar" style="margin-top:10px">
+                    <label for="fichaUma" class="muted small">Imprimir só uma ficha:</label>
+                    <select id="fichaUma" class="input" style="max-width:260px"></select>
+                    <a class="btn btn-secondary btn-sm" id="lnkUma" target="_blank" rel="noopener" href="#">{{ ico('printer') }} Imprimir ficha</a>
+                </div>
+            </div>
+        </section>
+
         <!-- ================= GRADES ================= -->
         <section id="abaGrades" hidden>
             <div class="card">
@@ -109,6 +179,47 @@
                 </div>
             </div>
         </section>
+
+        <div class="modal" id="modalGuia" role="dialog" aria-modal="true" aria-labelledby="guiaTitulo">
+            <div class="modal-box modal-large">
+                <h3 id="guiaTitulo">Nova guia de fornecimento</h3>
+                <form class="modal-body" id="formGuia" autocomplete="off" novalidate>
+                    <div class="grid-2">
+                        <div><label for="guiaNr">Nº da guia (GF)</label><input id="guiaNr" class="input" maxlength="40"></div>
+                        <div><label for="guiaData">Data do recebimento</label><input id="guiaData" type="date" class="input"></div>
+                    </div>
+                    <label for="guiaObs">Observações (opcional)</label><input id="guiaObs" class="input" maxlength="200">
+                    <div class="table-wrap"><table class="tbl-qdaa" id="tblGuiaIt">
+                        <thead><tr><th class="text-left">Produto</th><th>Quantidade</th><th>Lote</th><th>Validade</th><th></th></tr></thead>
+                        <tbody id="tbodyGuiaIt"></tbody></table></div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnGuiaMais" style="align-self:flex-start">{{ ico('plus') }} Mais um item</button>
+                    <div class="alert-error" id="guiaErro" role="alert" hidden><div></div></div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-ghost" id="guiaCancelar">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar guia</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="modal" id="modalOutro" role="dialog" aria-modal="true" aria-labelledby="outroTitulo">
+            <div class="modal-box">
+                <h3 id="outroTitulo">Lançar outra saída</h3>
+                <form class="modal-body" id="formOutro" autocomplete="off" novalidate>
+                    <div class="grid-2">
+                        <div><label for="outroData">Data</label><input id="outroData" type="date" class="input"></div>
+                        <div><label for="outroQtd">Quantidade</label><input id="outroQtd" class="input" inputmode="decimal"></div>
+                    </div>
+                    <label for="outroGen">Produto</label><select id="outroGen" class="input"></select>
+                    <label for="outroObs">Motivo (perda, transferência…)</label><input id="outroObs" class="input" maxlength="200">
+                    <div class="alert-error" id="outroErro" role="alert" hidden><div></div></div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-ghost" id="outroCancelar">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Lançar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
 
         <div class="modal" id="modalGen" role="dialog" aria-modal="true" aria-labelledby="genTitulo">
             <div class="modal-box">

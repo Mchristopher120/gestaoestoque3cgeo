@@ -9,6 +9,7 @@ import hmac
 import io
 import math
 import os
+import json
 import re
 import secrets
 import sys
@@ -207,10 +208,41 @@ SCHEMA = [
         ef_alim {REAL},
         refeicoes TEXT)""",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_qdaa_dia ON qdaa_dia(data, genero_id)",
+    f"""CREATE TABLE IF NOT EXISTS qdaa_grupos (
+        id {PK}, nome TEXT NOT NULL, secao TEXT NOT NULL, fc {REAL} DEFAULT 0, ordem INTEGER DEFAULT 0)""",
+    f"""CREATE TABLE IF NOT EXISTS qdaa_guias (
+        id {PK}, nr TEXT NOT NULL, data TEXT NOT NULL, observacoes TEXT, usuario TEXT, criado_em TEXT)""",
+    f"""CREATE TABLE IF NOT EXISTS qdaa_guia_itens (
+        id {PK}, guia_id INTEGER NOT NULL, genero_id INTEGER NOT NULL, qtd {REAL} NOT NULL, lote TEXT, validade TEXT)""",
+    "CREATE INDEX IF NOT EXISTS idx_qdaa_gi ON qdaa_guia_itens(guia_id)",
+    f"""CREATE TABLE IF NOT EXISTS qdaa_saldo (
+        id {PK}, mes TEXT NOT NULL, genero_id INTEGER NOT NULL, saldo {REAL} DEFAULT 0)""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_qdaa_saldo ON qdaa_saldo(mes, genero_id)",
+    f"""CREATE TABLE IF NOT EXISTS qdaa_outros (
+        id {PK}, data TEXT NOT NULL, genero_id INTEGER NOT NULL, qtd {REAL} NOT NULL, observacoes TEXT, usuario TEXT)""",
     f"""CREATE TABLE IF NOT EXISTS qr_tabelar (
         id {PK},
         genero TEXT, preparo TEXT, uso TEXT, per_capita TEXT, fator TEXT, calculada TEXT)""",
 ]
+
+
+# grupo, seção, fator de consumo (FC, informado pela RM; vem da planilha)
+GRUPOS_QDAA = [("Açúcar", "SECOS", 920), ("Arroz", "SECOS", 2068), ("Café", "SECOS", 230), ("Feijão", "SECOS", 1378),
+               ("Macarrão", "SECOS", 345), ("Leite em pó", "SECOS", 690), ("Óleo vegetal", "SECOS", 287),
+               ("Carne bovina", "FRIGO", 4594), ("Pescado", "FRIGO", 4594), ("Carne de pernil / lombo", "FRIGO", 4594),
+               ("Carne de frango", "FRIGO", 4594), ("Creme vegetal e margarina", "FRIGO", 230)]
+
+
+def grupo_do_genero(nome):
+    n = nome.lower()
+    for chave, grupo in (("açúcar", "Açúcar"), ("arroz", "Arroz"), ("café", "Café"), ("feij", "Feijão"), ("macarr", "Macarrão"),
+                         ("leite", "Leite em pó"), ("óleo", "Óleo vegetal"), ("margarina", "Creme vegetal e margarina"),
+                         ("suína", "Carne de pernil / lombo"), ("bisteca", "Carne de pernil / lombo"),
+                         ("peixe", "Pescado"), ("tilápia", "Pescado"), ("frango", "Carne de frango"), ("sobrecoxa", "Carne de frango"),
+                         ("filé de peito", "Carne de frango")):
+        if chave in n:
+            return grupo
+    return "Carne bovina"
 
 
 def _semear_qdaa(db):
@@ -223,6 +255,11 @@ def _semear_qdaa(db):
         for i, (nome, pc, und) in enumerate(QR_GENEROS):
             db.execute("INSERT INTO qdaa_generos (tipo, nome, per_capita, unidade, regra, ordem) VALUES ('QR', ?, ?, ?, 'QR', ?)",
                        (nome, pc, und, i))
+    if not db.execute("SELECT COUNT(*) AS n FROM qdaa_grupos").fetchone()["n"]:
+        for i, (nome, secao, fc) in enumerate(GRUPOS_QDAA):
+            db.execute("INSERT INTO qdaa_grupos (nome, secao, fc, ordem) VALUES (?, ?, ?, ?)", (nome, secao, fc, i))
+    for r in db.execute("SELECT id, nome FROM qdaa_generos WHERE tipo = 'SUBS' AND (grupo IS NULL OR grupo = '')").fetchall():
+        db.execute("UPDATE qdaa_generos SET grupo = ? WHERE id = ?", (grupo_do_genero(r["nome"]), r["id"]))
     if not db.execute("SELECT COUNT(*) AS n FROM qr_tabelar").fetchone()["n"]:
         for r in QR_TABELAR:
             db.execute("INSERT INTO qr_tabelar (genero, preparo, uso, per_capita, fator, calculada) VALUES (?, ?, ?, ?, ?, ?)", tuple(r))
@@ -234,11 +271,12 @@ def init_db():
         for s in SCHEMA:
             con.execute(s)
         con.commit()
-        try:  # bancos criados antes: coluna das refeições usadas em cada dia
-            con.execute("ALTER TABLE qdaa_dia ADD COLUMN refeicoes TEXT")
-            con.commit()
-        except Exception:
-            con.rollback()
+        for alt in ("ALTER TABLE qdaa_dia ADD COLUMN refeicoes TEXT", "ALTER TABLE qdaa_generos ADD COLUMN grupo TEXT"):
+            try:  # bancos criados antes: colunas novas
+                con.execute(alt)
+                con.commit()
+            except Exception:
+                con.rollback()
         _semear_qdaa(PgDb(con) if USE_POSTGRES else con)
         con.commit()
     finally:
@@ -1836,7 +1874,7 @@ def cfg_qdaa(db):
 @app.route("/qdaa")
 def pag_qdaa():
     linhas = get_db().execute("SELECT * FROM qr_tabelar ORDER BY id").fetchall()
-    return render_template("qdaa.html", meals=MEALS, docs=DOCS_DIA, linhas=linhas)
+    return render_template("qdaa.html", meals=MEALS, docs=DOCS_DIA, docs_estoque=DOCS_ESTOQUE, linhas=linhas)
 
 
 @app.route("/api/qdaa/dia")
@@ -2046,6 +2084,320 @@ def qdaa_qr_tabelar():
     db = get_db()
     linhas = db.execute("SELECT * FROM qr_tabelar ORDER BY id").fetchall()
     return render_template("qdaa_tabelar.html", linhas=linhas, gerado=_gerado())
+
+
+# ----------------------------------------------------------------------------
+# QDAA — estoque do mês: saldo anterior, guias de fornecimento, fichas, controle, QDAA e resumo
+# ----------------------------------------------------------------------------
+DOCS_ESTOQUE = [("inicio", "Início – mês anterior"), ("guias", "Guias de fornecimento"), ("ficha", "Fichas de estoque"),
+                ("controle", "Controle de estoque"), ("qdaa", "QDAA"), ("resumo", "Resumo do QDAA")]
+OM_PADRAO = {"conta_contabil": "11.311.01.07", "conta_corrente": "07 - Gênero de Alimentação",
+             "efetivo": "", "cap_secos": "", "disp_secos": "", "cap_frigo": "", "disp_frigo": "",
+             "ap1_om": "", "ap1_ef": "", "ap1_dias": "", "ap2_om": "", "ap2_ef": "", "ap2_dias": "", "ap3_om": "", "ap3_ef": "", "ap3_dias": ""}
+
+
+def mes_ok(mes):
+    if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", mes or ""):
+        raise ValueError("Mês inválido.")
+    return mes
+
+
+def datas_do_mes(mes):
+    ano, m = int(mes[:4]), int(mes[5:7])
+    fim = date(ano + (m == 12), m % 12 + 1, 1) - timedelta(days=1)
+    return [date(ano, m, n).isoformat() for n in range(1, fim.day + 1)]
+
+
+def mes_anterior(mes):
+    ano, m = int(mes[:4]), int(mes[5:7])
+    return f"{ano - (m == 1):04d}-{(m - 2) % 12 + 1:02d}"
+
+
+def rotulo_mes(mes):
+    return f"{MESES[int(mes[5:7]) - 1]} de {mes[:4]}"
+
+
+def om_cfg(db):
+    cfg = dict(OM_PADRAO)
+    r = db.execute("SELECT valor FROM config WHERE chave = 'qdaa_om'").fetchone()
+    if r and r["valor"]:
+        try:
+            cfg.update({k: str(v) for k, v in json.loads(r["valor"]).items() if k in OM_PADRAO})
+        except ValueError:
+            pass
+    return cfg
+
+
+def fichas_mes(db, mes):
+    """Ficha de cada produto no mês: saldo anterior + entradas (guias) − saídas (mapas do dia) − outras saídas."""
+    datas = datas_do_mes(mes)
+    ini, fim = datas[0], datas[-1]
+    grupos = {g["nome"]: dict(g) for g in db.execute("SELECT * FROM qdaa_grupos ORDER BY ordem, id").fetchall()}
+    gens = [dict(g) for g in db.execute("SELECT * FROM qdaa_generos WHERE tipo = 'SUBS' AND ativo = 1 ORDER BY ordem, id").fetchall()]
+    saldo = {r["genero_id"]: r["saldo"] or 0 for r in db.execute("SELECT * FROM qdaa_saldo WHERE mes = ?", (mes,)).fetchall()}
+    ent, docs = {}, {}
+    for r in db.execute(
+            "SELECT g.data, g.nr, i.genero_id, i.qtd FROM qdaa_guia_itens i JOIN qdaa_guias g ON g.id = i.guia_id "
+            "WHERE g.data >= ? AND g.data <= ? ORDER BY g.data, g.id", (ini, fim)).fetchall():
+        k = (r["genero_id"], r["data"])
+        ent[k] = ent.get(k, 0) + (r["qtd"] or 0)
+        docs.setdefault(k, []).append(f"GF {r['nr']}")
+    sai = {(r["genero_id"], r["data"]): r["fornecido"] or 0 for r in db.execute(
+        "SELECT genero_id, data, fornecido FROM qdaa_dia WHERE data >= ? AND data <= ? AND fornecido IS NOT NULL", (ini, fim)).fetchall()}
+    outs = {}
+    for r in db.execute("SELECT genero_id, data, qtd FROM qdaa_outros WHERE data >= ? AND data <= ?", (ini, fim)).fetchall():
+        outs[(r["genero_id"], r["data"])] = outs.get((r["genero_id"], r["data"]), 0) + (r["qtd"] or 0)
+    fichas = []
+    for n, g in enumerate(gens, 1):
+        ex = saldo.get(g["id"], 0.0)
+        linhas, te, ts, to, dias_cons = [], 0.0, 0.0, 0.0, 0
+        for d in datas:
+            e, sv, o = ent.get((g["id"], d), 0.0), sai.get((g["id"], d), 0.0), outs.get((g["id"], d), 0.0)
+            ex = round(ex + e - sv - o, 4)
+            te += e; ts += sv; to += o
+            dias_cons += 1 if sv else 0
+            linhas.append({"data": d, "dia": int(d[8:]), "ent": e, "sai": sv, "out": o, "exis": ex,
+                           "doc": ", ".join(docs.get((g["id"], d), []))})
+        gr = grupos.get(g["grupo"]) or {"nome": g["grupo"] or "Outros", "secao": "SECOS", "fc": 0, "ordem": 99}
+        fichas.append({"num": n, "g": g, "grupo": gr, "saldo_ant": saldo.get(g["id"], 0.0), "linhas": linhas,
+                       "recebido": round(te, 4), "consumo": round(ts, 4), "outros": round(to, 4), "final": ex,
+                       "dias_cons": dias_cons})
+    return {"mes": mes, "rotulo": rotulo_mes(mes), "datas": datas, "fichas": fichas, "grupos": list(grupos.values())}
+
+
+def suprido_ate(fs, fim_mes):
+    """Estimativa: último dia do mês + (quantidade atual ÷ consumo médio por dia de consumo)."""
+    atual, cons, dias = sum(f["final"] for f in fs), sum(f["consumo"] + f["outros"] for f in fs), max((f["dias_cons"] for f in fs), default=0)
+    if atual <= 0 or cons <= 0 or dias <= 0:
+        return None
+    return (date.fromisoformat(fim_mes) + timedelta(days=int(atual / (cons / dias)))).isoformat()
+
+
+def qdaa_consolidado(db, mes):
+    fm = fichas_mes(db, mes)
+    arr = arr_mes(db, mes)
+    grupos = []
+    for gr in fm["grupos"]:
+        fs = [f for f in fm["fichas"] if f["grupo"]["nome"] == gr["nome"]]
+        if not fs:
+            continue
+        atual = sum(f["final"] for f in fs)
+        fc = gr["fc"] or 0
+        grupos.append({"nome": gr["nome"], "secao": gr["secao"], "fc": fc, "fichas": fs,
+                       "ant": sum(f["saldo_ant"] for f in fs), "rec": sum(f["recebido"] for f in fs),
+                       "cons": sum(f["consumo"] + f["outros"] for f in fs), "atual": atual,
+                       "ate": suprido_ate(fs, fm["datas"][-1]),
+                       "pct": (1 - atual / fc) * 100 if fc else None})
+    return {**fm, "grupos_q": grupos, "etapas": {r: arr["soma"][r]["total"] for r in ("cafe", "almoco", "jantar", "ceia")}}
+
+
+def guias_do_mes(db, datas):
+    out = []
+    for g in db.execute("SELECT * FROM qdaa_guias WHERE data >= ? AND data <= ? ORDER BY data, id", (datas[0], datas[-1])).fetchall():
+        its = db.execute("SELECT i.*, n.nome, n.unidade FROM qdaa_guia_itens i JOIN qdaa_generos n ON n.id = i.genero_id WHERE i.guia_id = ? ORDER BY i.id", (g["id"],)).fetchall()
+        out.append({**dict(g), "itens": [dict(x) for x in its]})
+    return out
+
+
+@app.route("/api/qdaa/estoque")
+def api_qdaa_estoque():
+    try:
+        mes = mes_ok(request.args.get("mes") or hoje()[:7])
+    except ValueError as e:
+        return erro(str(e))
+    db = get_db()
+    fm = fichas_mes(db, mes)
+    itens = [{"id": f["g"]["id"], "nome": f["g"]["nome"], "unidade": f["g"]["unidade"], "grupo": f["g"]["grupo"],
+              "saldo_ant": f["saldo_ant"], "recebido": f["recebido"], "consumo": f["consumo"], "outros": f["outros"],
+              "existente": f["final"]} for f in fm["fichas"]]
+    outros = [dict(r) for r in db.execute(
+        "SELECT o.*, n.nome, n.unidade FROM qdaa_outros o JOIN qdaa_generos n ON n.id = o.genero_id WHERE o.data >= ? AND o.data <= ? ORDER BY o.data, o.id",
+        (fm["datas"][0], fm["datas"][-1])).fetchall()]
+    return jsonify({"ok": True, "mes": mes, "rotulo": fm["rotulo"], "itens": itens, "guias": guias_do_mes(db, fm["datas"]),
+                    "outros": outros, "om": om_cfg(db), "grupos": fm["grupos"]})
+
+
+def _upsert_saldo(db, mes, gid, v):
+    if db.execute("SELECT id FROM qdaa_saldo WHERE mes = ? AND genero_id = ?", (mes, gid)).fetchone():
+        db.execute("UPDATE qdaa_saldo SET saldo = ? WHERE mes = ? AND genero_id = ?", (v, mes, gid))
+    else:
+        db.execute("INSERT INTO qdaa_saldo (mes, genero_id, saldo) VALUES (?, ?, ?)", (mes, gid, v))
+
+
+@app.route("/api/qdaa/saldo", methods=["PUT"])
+def api_qdaa_saldo():
+    body = request.get_json(silent=True) or {}
+    try:
+        mes = mes_ok(body.get("mes"))
+    except ValueError as e:
+        return erro(str(e))
+    db = get_db()
+    ids = {r["id"] for r in db.execute("SELECT id FROM qdaa_generos").fetchall()}
+    try:
+        for it in body.get("itens") or []:
+            gid = int(it.get("id"))
+            v = parse_num(it.get("saldo"))
+            if gid not in ids:
+                continue
+            if abs(v) > 1e7:
+                db.rollback()
+                return erro("Saldo fora do limite.")
+            _upsert_saldo(db, mes, gid, v)
+        registrar(db, "EDITAR", "qdaa", None, None, f"Saldo do mês anterior para {rotulo_mes(mes)}")
+        db.commit()
+    except (ValueError, TypeError):
+        db.rollback()
+        return erro("Há um saldo inválido.")
+    return jsonify({"ok": True})
+
+
+@app.route("/api/qdaa/saldo/trazer", methods=["POST"])
+def api_qdaa_saldo_trazer():
+    body = request.get_json(silent=True) or {}
+    try:
+        mes = mes_ok(body.get("mes"))
+    except ValueError as e:
+        return erro(str(e))
+    db = get_db()
+    for f in fichas_mes(db, mes_anterior(mes))["fichas"]:
+        _upsert_saldo(db, mes, f["g"]["id"], round(f["final"], 4))
+    registrar(db, "EDITAR", "qdaa", None, None, f"Saldo de {rotulo_mes(mes)} trazido do fim de {rotulo_mes(mes_anterior(mes))}")
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/qdaa/guias", methods=["POST"])
+def api_qdaa_guia_nova():
+    body = request.get_json(silent=True) or {}
+    try:
+        data = valida_dia(body.get("data"))
+    except ValueError as e:
+        return erro(str(e))
+    nr = txt(body.get("nr"), 40)
+    if not nr:
+        return erro("Informe o número da guia de fornecimento.")
+    db = get_db()
+    ids = {r["id"] for r in db.execute("SELECT id FROM qdaa_generos WHERE tipo = 'SUBS'").fetchall()}
+    itens = []
+    for it in body.get("itens") or []:
+        try:
+            gid, q = int(it.get("genero_id")), parse_num(it.get("qtd"))
+        except (ValueError, TypeError):
+            return erro("Há uma quantidade inválida.")
+        if gid not in ids or q <= 0:
+            continue
+        if q > 1e7:
+            return erro("Quantidade fora do limite.")
+        val = txt(it.get("validade"), 10)
+        if val:
+            try:
+                val = valida_dia(val)
+            except ValueError:
+                return erro("Data de validade inválida.")
+        itens.append((gid, q, txt(it.get("lote"), 40), val))
+    if not itens:
+        return erro("Inclua ao menos um item com quantidade.")
+    try:
+        cur = db.execute("INSERT INTO qdaa_guias (nr, data, observacoes, usuario, criado_em) VALUES (?, ?, ?, ?, ?)",
+                         (nr, data, txt(body.get("observacoes"), 200), usuario_atual(), agora()))
+        gid_guia = cur.lastrowid
+        for gid, q, lote, val in itens:
+            db.execute("INSERT INTO qdaa_guia_itens (guia_id, genero_id, qtd, lote, validade) VALUES (?, ?, ?, ?, ?)", (gid_guia, gid, q, lote, val))
+        registrar(db, "CRIAR", "qdaa", gid_guia, None, f"Guia de fornecimento {nr} de {data_extenso(data)}: {len(itens)} item(ns)")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return jsonify({"ok": True})
+
+
+@app.route("/api/qdaa/guias/<int:gid>", methods=["DELETE"])
+def api_qdaa_guia_excluir(gid):
+    db = get_db()
+    g = db.execute("SELECT * FROM qdaa_guias WHERE id = ?", (gid,)).fetchone()
+    if not g:
+        return erro("Guia não encontrada.")
+    db.execute("DELETE FROM qdaa_guia_itens WHERE guia_id = ?", (gid,))
+    db.execute("DELETE FROM qdaa_guias WHERE id = ?", (gid,))
+    registrar(db, "EXCLUIR", "qdaa", gid, None, f"Guia de fornecimento {g['nr']} de {data_extenso(g['data'])}")
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/qdaa/outros", methods=["POST"])
+def api_qdaa_outro_novo():
+    body = request.get_json(silent=True) or {}
+    try:
+        data = valida_dia(body.get("data"))
+        gid, q = int(body.get("genero_id")), parse_num(body.get("qtd"))
+    except (ValueError, TypeError):
+        return erro("Confira a data, o gênero e a quantidade.")
+    if q <= 0 or q > 1e7:
+        return erro("Informe uma quantidade maior que zero.")
+    db = get_db()
+    g = db.execute("SELECT nome FROM qdaa_generos WHERE id = ? AND tipo = 'SUBS'", (gid,)).fetchone()
+    if not g:
+        return erro("Gênero não encontrado.")
+    db.execute("INSERT INTO qdaa_outros (data, genero_id, qtd, observacoes, usuario) VALUES (?, ?, ?, ?, ?)",
+               (data, gid, q, txt(body.get("observacoes"), 200), usuario_atual()))
+    registrar(db, "CRIAR", "qdaa", None, None, f"Outra saída de {g['nome']} em {data_extenso(data)}: {q}")
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/qdaa/outros/<int:oid>", methods=["DELETE"])
+def api_qdaa_outro_excluir(oid):
+    db = get_db()
+    db.execute("DELETE FROM qdaa_outros WHERE id = ?", (oid,))
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/qdaa/om", methods=["PUT"])
+def api_qdaa_om():
+    body = request.get_json(silent=True) or {}
+    db = get_db()
+    cfg = om_cfg(db)
+    for k in OM_PADRAO:
+        if k in body:
+            cfg[k] = txt(body[k], 80)
+    valor = json.dumps(cfg, ensure_ascii=False)
+    if db.execute("SELECT id FROM config WHERE chave = 'qdaa_om'").fetchone():
+        db.execute("UPDATE config SET valor = ? WHERE chave = 'qdaa_om'", (valor,))
+    else:
+        db.execute("INSERT INTO config (chave, valor) VALUES ('qdaa_om', ?)", (valor,))
+    db.commit()
+    return jsonify({"ok": True, "om": cfg})
+
+
+@app.route("/api/qdaa/grupos/<int:gid>", methods=["PUT"])
+def api_qdaa_grupo(gid):
+    body = request.get_json(silent=True) or {}
+    try:
+        fc = parse_num(body.get("fc"))
+    except ValueError:
+        return erro("Fator de consumo inválido.")
+    if fc < 0 or fc > 1e8:
+        return erro("Fator de consumo fora do limite.")
+    db = get_db()
+    db.execute("UPDATE qdaa_grupos SET fc = ? WHERE id = ?", (fc, gid))
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/qdaa/estoque")
+def qdaa_estoque_rel():
+    try:
+        mes = mes_ok(request.args.get("mes") or hoje()[:7])
+    except ValueError as e:
+        return str(e), 400
+    pedidos = [x for x in (request.args.get("docs") or "ficha").split(",") if x in dict(DOCS_ESTOQUE)]
+    db = get_db()
+    q = qdaa_consolidado(db, mes)
+    if request.args.get("genero", "").isdigit():
+        q["fichas"] = [f for f in q["fichas"] if f["g"]["id"] == int(request.args["genero"])]
+    return render_template("qdaa_estoque.html", q=q, docs=pedidos, guias=guias_do_mes(db, q["datas"]), om=om_cfg(db),
+                           sig=ler_assinaturas(db), emitido=data_extenso(hoje()), gerado=_gerado(), consolidado=data_extenso(hoje()))
 
 
 # O banco é criado/migrado ao iniciar (também no Vercel, a cada cold start).

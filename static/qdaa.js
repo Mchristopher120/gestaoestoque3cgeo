@@ -9,9 +9,10 @@ const numOuNulo = v => { const s = String(v ?? '').trim(); return s === '' ? nul
 // ---------- abas
 document.querySelectorAll('input[name=aba]').forEach(r => r.addEventListener('change', () => mostrarAba(r.value)));
 function mostrarAba(a) {
-    $('abaDia').hidden = a !== 'dia'; $('abaGrades').hidden = a !== 'grades'; $('abaTabelar').hidden = a !== 'tabelar';
+    $('abaDia').hidden = a !== 'dia'; $('abaGrades').hidden = a !== 'grades'; $('abaTabelar').hidden = a !== 'tabelar'; $('abaEstoque').hidden = a !== 'estoque';
     document.querySelector(`input[name=aba][value=${a}]`).checked = true;
     if (a === 'grades') carregarGrades();
+    if (a === 'estoque') carregarEstoque();
 }
 
 // ---------- dia
@@ -248,5 +249,132 @@ const qs = new URLSearchParams(location.search);
 const dIni = /^\d{4}-\d{2}-\d{2}$/.test(qs.get('data') || '') ? qs.get('data') : iso(new Date());
 carregarDia(dIni).then(() => {
     const a = qs.get('aba');
-    if (['grades', 'tabelar'].includes(a)) { Q.mes = /^\d{4}-\d{2}$/.test(qs.get('mes') || '') ? qs.get('mes') : ''; mostrarAba(a); }
+    if (['grades', 'tabelar', 'estoque'].includes(a)) { Q.mes = /^\d{4}-\d{2}$/.test(qs.get('mes') || '') ? qs.get('mes') : ''; mostrarAba(a); }
+});
+
+
+// ================= ESTOQUE DO MÊS =================
+const E = { mes: '', d: null };
+const f2 = v => fmt(v ?? 0, 2);
+
+async function carregarEstoque(mes) {
+    E.mes = mes || E.mes || Q.mes || Q.data.slice(0, 7);
+    Q.mes = E.mes;
+    document.querySelectorAll('[data-edoc]').forEach(a => { a.href = `/qdaa/estoque?mes=${E.mes}&docs=${a.dataset.edoc}`; });
+    try {
+        const d = await fetchJSON(`/api/qdaa/estoque?mes=${E.mes}`);
+        E.d = d;
+        $('eMesRot').textContent = d.rotulo.charAt(0).toUpperCase() + d.rotulo.slice(1);
+        $('tbodyEst').innerHTML = d.itens.map(i => `<tr>
+            <td class="text-left"><strong>${escapeHTML(i.nome)}</strong><span class="forn-sub">${escapeHTML(i.grupo || '')}</span></td>
+            <td class="muted">${escapeHTML(i.unidade)}</td>
+            <td><input class="input input-qtde in-saldo" data-id="${i.id}" inputmode="decimal" value="${i.saldo_ant ? fmtIn(i.saldo_ant) : ''}" placeholder="0" aria-label="Saldo anterior de ${escapeHTML(i.nome)}"></td>
+            <td class="num">${i.recebido ? f2(i.recebido) : '–'}</td><td class="num">${i.consumo ? f2(i.consumo) : '–'}</td><td class="num">${i.outros ? f2(i.outros) : '–'}</td>
+            <td class="num"><strong class="${i.existente < 0 ? 'text-red' : ''}">${f2(i.existente)}</strong></td></tr>`).join('');
+        $('listaGuias').innerHTML = d.guias.map(g => `<div class="li"><div><strong>GF ${escapeHTML(g.nr)}</strong> · ${dataBR(g.data)}
+            <small>${g.itens.map(x => `${escapeHTML(x.nome)} ${f2(x.qtd)} ${escapeHTML(x.unidade)}`).join(' · ')}</small></div>
+            <button class="btn btn-ghost btn-sm" data-del-guia="${g.id}" aria-label="Excluir guia ${escapeHTML(g.nr)}">${ico('trash')}</button></div>`).join('') || '<p class="muted small">Nenhuma guia neste mês.</p>';
+        $('listaOutros').innerHTML = d.outros.map(o => `<div class="li"><div><strong>${escapeHTML(o.nome)}</strong> · ${f2(o.qtd)} ${escapeHTML(o.unidade)} · ${dataBR(o.data)}
+            <small>${escapeHTML(o.observacoes || '')}</small></div><button class="btn btn-ghost btn-sm" data-del-outro="${o.id}" aria-label="Excluir lançamento">${ico('trash')}</button></div>`).join('') || '<p class="muted small">Nenhum lançamento neste mês.</p>';
+        document.querySelectorAll('[data-om]').forEach(i => { i.value = d.om[i.dataset.om] || ''; });
+        $('gruposFC').innerHTML = d.grupos.map(g => `<div><label>FC — ${escapeHTML(g.nome)}</label><input class="input in-fc" data-gid="${g.id}" inputmode="decimal" value="${fmtIn(g.fc)}"></div>`).join('');
+        const opts = d.itens.map(i => `<option value="${i.id}">${escapeHTML(i.nome)}</option>`).join('');
+        $('fichaUma').innerHTML = opts; $('outroGen').innerHTML = opts;
+        const atualizaUma = () => { $('lnkUma').href = `/qdaa/estoque?mes=${E.mes}&docs=ficha&genero=${$('fichaUma').value}`; };
+        $('fichaUma').onchange = atualizaUma; atualizaUma();
+    } catch (err) { showToast(err.message, 'error'); }
+}
+$('eMesAnt').addEventListener('click', () => carregarEstoque(somaDias(E.mes + '-01', -1).slice(0, 7)));
+$('eMesProx').addEventListener('click', () => carregarEstoque(somaDias(E.mes + '-28', 5).slice(0, 7)));
+
+$('btnSalvarSaldo').addEventListener('click', async () => {
+    const itens = [...document.querySelectorAll('.in-saldo')].map(i => ({ id: +i.dataset.id, saldo: parseNumBR(i.value) }));
+    try {
+        const r = await enviarJSON('/api/qdaa/saldo', 'PUT', { mes: E.mes, itens });
+        if (!r.ok) { showToast(r.error, 'error'); return; }
+        showToast('Saldos salvos.', 'success'); carregarEstoque();
+    } catch (err) { showToast(err.message, 'error'); }
+});
+$('btnTrazer').addEventListener('click', async () => {
+    if (!confirm('Substituir os saldos deste mês pelo que sobrou no fim do mês anterior?')) return;
+    try {
+        const r = await enviarJSON('/api/qdaa/saldo/trazer', 'POST', { mes: E.mes });
+        if (!r.ok) { showToast(r.error, 'error'); return; }
+        showToast('Saldos trazidos do mês anterior.', 'success'); carregarEstoque();
+    } catch (err) { showToast(err.message, 'error'); }
+});
+
+// guias
+function linhaGuia() {
+    const opts = E.d.itens.map(i => `<option value="${i.id}">${escapeHTML(i.nome)}</option>`).join('');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="text-left"><select class="input g-gen">${opts}</select></td>
+        <td><input class="input input-qtde g-qtd" inputmode="decimal" aria-label="Quantidade"></td>
+        <td><input class="input input-qtde g-lote" maxlength="40" aria-label="Lote"></td>
+        <td><input type="date" class="input g-val" aria-label="Validade"></td>
+        <td><button type="button" class="btn btn-ghost btn-sm g-rem" aria-label="Remover linha">${ico('trash')}</button></td>`;
+    $('tbodyGuiaIt').appendChild(tr);
+}
+$('btnNovaGuia').addEventListener('click', () => {
+    $('guiaNr').value = ''; $('guiaObs').value = ''; $('guiaData').value = E.mes === iso(new Date()).slice(0, 7) ? iso(new Date()) : E.mes + '-01';
+    $('tbodyGuiaIt').innerHTML = ''; linhaGuia(); linhaGuia(); $('guiaErro').hidden = true;
+    abrirModal('modalGuia');
+});
+$('btnGuiaMais').addEventListener('click', linhaGuia);
+$('tbodyGuiaIt').addEventListener('click', ev => { const b = ev.target.closest('.g-rem'); if (b) b.closest('tr').remove(); });
+$('guiaCancelar').addEventListener('click', () => fecharModal('modalGuia'));
+$('formGuia').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const e = $('guiaErro');
+    const itens = [...$('tbodyGuiaIt').querySelectorAll('tr')].map(tr => ({
+        genero_id: +tr.querySelector('.g-gen').value, qtd: parseNumBR(tr.querySelector('.g-qtd').value),
+        lote: tr.querySelector('.g-lote').value, validade: tr.querySelector('.g-val').value,
+    })).filter(i => i.qtd > 0);
+    try {
+        const r = await enviarJSON('/api/qdaa/guias', 'POST', { nr: $('guiaNr').value, data: $('guiaData').value, observacoes: $('guiaObs').value, itens });
+        if (!r.ok) { e.firstElementChild.textContent = r.error; e.hidden = false; return; }
+        fecharModal('modalGuia'); showToast('Guia registrada.', 'success'); carregarEstoque(($('guiaData').value || '').slice(0, 7) || E.mes);
+    } catch (err) { e.firstElementChild.textContent = err.message; e.hidden = false; }
+});
+$('listaGuias').addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-del-guia]'); if (!b) return;
+    if (!confirm('Excluir esta guia? As entradas dela saem das fichas.')) return;
+    try { const r = await enviarJSON(`/api/qdaa/guias/${b.dataset.delGuia}`, 'DELETE'); if (!r.ok) { showToast(r.error, 'error'); return; } carregarEstoque(); }
+    catch (err) { showToast(err.message, 'error'); }
+});
+
+// outras saídas
+$('btnNovoOutro').addEventListener('click', () => {
+    $('outroData').value = E.mes === iso(new Date()).slice(0, 7) ? iso(new Date()) : E.mes + '-01';
+    $('outroQtd').value = ''; $('outroObs').value = ''; $('outroErro').hidden = true; abrirModal('modalOutro');
+});
+$('outroCancelar').addEventListener('click', () => fecharModal('modalOutro'));
+$('formOutro').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const e = $('outroErro');
+    try {
+        const r = await enviarJSON('/api/qdaa/outros', 'POST', { data: $('outroData').value, genero_id: +$('outroGen').value, qtd: parseNumBR($('outroQtd').value), observacoes: $('outroObs').value });
+        if (!r.ok) { e.firstElementChild.textContent = r.error; e.hidden = false; return; }
+        fecharModal('modalOutro'); showToast('Saída lançada.', 'success'); carregarEstoque(($('outroData').value || '').slice(0, 7) || E.mes);
+    } catch (err) { e.firstElementChild.textContent = err.message; e.hidden = false; }
+});
+$('listaOutros').addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-del-outro]'); if (!b) return;
+    if (!confirm('Excluir este lançamento?')) return;
+    try { await enviarJSON(`/api/qdaa/outros/${b.dataset.delOutro}`, 'DELETE'); carregarEstoque(); } catch (err) { showToast(err.message, 'error'); }
+});
+
+// dados da OM e FC
+$('btnSalvarOM').addEventListener('click', async () => {
+    const corpo = {};
+    document.querySelectorAll('[data-om]').forEach(i => { corpo[i.dataset.om] = i.value; });
+    try {
+        const r = await enviarJSON('/api/qdaa/om', 'PUT', corpo);
+        if (!r.ok) { showToast(r.error, 'error'); return; }
+        for (const i of document.querySelectorAll('.in-fc')) {
+            const x = await enviarJSON(`/api/qdaa/grupos/${i.dataset.gid}`, 'PUT', { fc: parseNumBR(i.value) });
+            if (!x.ok) { showToast(x.error, 'error'); return; }
+        }
+        showToast('Dados da OM salvos.', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
 });
