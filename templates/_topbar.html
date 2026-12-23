@@ -1,10 +1,11 @@
 {% from '_icones.html' import icone as ico %}
+{% set modulo_arr = pagina in ['arranchamento', 'qdaa'] %}
 <header class="topbar">
-    <a href="/" class="brand" title="Ir para o painel">
+    <a href="{{ '/arranchamento' if modulo_arr else '/' }}" class="brand" title="Ir para o início">
         <img class="logo-img" src="{{ url_for('static', filename='img/logistica.png') }}" alt="" width="70" height="36">
         <span class="brand-txt">
             <span class="brand-nome">Aprovisionamento</span>
-            <span class="brand-sub">Gestão de Estoque · 3º CGEO</span>
+            <span class="brand-sub">{{ 'Arranchamento e QDAA' if modulo_arr else 'Gestão de Estoque' }} · 3º CGEO</span>
         </span>
     </a>
 
@@ -13,14 +14,17 @@
     </button>
 
     <nav class="topbar-nav" id="navPrincipal" aria-label="Navegação principal">
+        {% if modulo_arr %}
+        <a href="/arranchamento" class="nav-link {{ 'active' if pagina == 'arranchamento' }}" {% if pagina == 'arranchamento' %}aria-current="page"{% endif %}>{{ ico('tools-kitchen-2') }}Arranchamento</a>
+        <a href="/qdaa" class="nav-link {{ 'active' if pagina == 'qdaa' }}" {% if pagina == 'qdaa' %}aria-current="page"{% endif %}>{{ ico('file-spreadsheet') }}QDAA</a>
+        {% else %}
         <a href="/" class="nav-link {{ 'active' if pagina == 'dashboard' }}" {% if pagina == 'dashboard' %}aria-current="page"{% endif %}>{{ ico('home') }}Painel</a>
         <a href="/estoque" class="nav-link {{ 'active' if pagina == 'estoque' }}" {% if pagina == 'estoque' %}aria-current="page"{% endif %}>{{ ico('package') }}Estoque<span class="nav-cont" id="navPend" hidden></span></a>
         <a href="/reposicao" class="nav-link {{ 'active' if pagina == 'reposicao' }}" {% if pagina == 'reposicao' %}aria-current="page"{% endif %}>{{ ico('chart-bar') }}Reposição</a>
-        <a href="/arranchamento" class="nav-link {{ 'active' if pagina == 'arranchamento' }}" {% if pagina == 'arranchamento' %}aria-current="page"{% endif %}>{{ ico('tools-kitchen-2') }}Arranchamento</a>
-        <a href="/qdaa" class="nav-link {{ 'active' if pagina == 'qdaa' }}" {% if pagina == 'qdaa' %}aria-current="page"{% endif %}>{{ ico('file-spreadsheet') }}QDAA</a>
         <a href="/movimentacoes" class="nav-link {{ 'active' if pagina == 'movimentacoes' }}" {% if pagina == 'movimentacoes' %}aria-current="page"{% endif %}>{{ ico('arrows-exchange') }}Movimentações</a>
         <a href="/historico" class="nav-link {{ 'active' if pagina == 'historico' }}" {% if pagina == 'historico' %}aria-current="page"{% endif %}>{{ ico('history') }}Histórico</a>
-        {% if outro_sistema %}<a href="/ir/empenhos" class="nav-link nav-sistema" title="Abrir o sistema de Empenhos (sem digitar a senha de novo)">{{ ico('receipt') }}<span class="nav-sistema-txt">Empenhos</span>{{ ico('external-link', 'ico ico-sai') }}</a>{% endif %}
+        {% endif %}
+        {% if outro_sistema and not modulo_arr %}<a href="/ir/empenhos" class="nav-link nav-sistema" title="Abrir o sistema de Empenhos (sem digitar a senha de novo)">{{ ico('receipt') }}<span class="nav-sistema-txt">Empenhos</span>{{ ico('external-link', 'ico ico-sai') }}</a>{% endif %}
     </nav>
 
     <div class="user-menu">
@@ -33,8 +37,10 @@
                 {% if usuario %}<strong>{{ usuario }}</strong><span>Setor de Aprovisionamento</span>
                 {% else %}<strong>Modo local</strong><span>Sem senha configurada</span>{% endif %}
             </div>
+            {% if modulo_arr %}<a href="/" class="dropdown-item" role="menuitem">{{ ico('package') }}Ir para o Estoque</a>
+            {% else %}<a href="/arranchamento" class="dropdown-item" role="menuitem">{{ ico('tools-kitchen-2') }}Ir para o Arranchamento</a>
             <a href="/api/exportar.xlsx" class="dropdown-item" role="menuitem">{{ ico('file-spreadsheet') }}Exportar Excel</a>
-            <a href="/importar" class="dropdown-item" role="menuitem">{{ ico('file-upload') }}Importar planilha</a>
+            <a href="/importar" class="dropdown-item" role="menuitem">{{ ico('file-upload') }}Importar planilha</a>{% endif %}
             <button type="button" id="btnTema" class="dropdown-item btn-tema" role="menuitem">
                 {{ ico('device-desktop', 'ico tema-auto') }}{{ ico('moon', 'ico tema-dark') }}{{ ico('sun', 'ico tema-light') }}Tema: <span class="tema-rotulo">Automático</span>
             </button>

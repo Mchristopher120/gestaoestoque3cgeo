@@ -169,6 +169,10 @@ SCHEMA = [
     f"""CREATE TABLE IF NOT EXISTS auditoria (
         id {PK}, quando TEXT, usuario TEXT, acao TEXT, entidade TEXT,
         entidade_id INTEGER, item_id INTEGER, descricao TEXT)""",
+    # Histórico do módulo Arranchamento/QDAA: separado do histórico do estoque
+    f"""CREATE TABLE IF NOT EXISTS arr_historico (
+        id {PK}, quando TEXT, usuario TEXT, acao TEXT, entidade TEXT,
+        entidade_id INTEGER, descricao TEXT)""",
     f"""CREATE TABLE IF NOT EXISTS login_falhas (
         id {PK}, ip TEXT, quando TEXT)""",
     f"""CREATE TABLE IF NOT EXISTS config (
@@ -513,6 +517,14 @@ def registrar(db, acao, entidade, entidade_id, item_id, descricao):
         "INSERT INTO auditoria (quando, usuario, acao, entidade, entidade_id, item_id, descricao)"
         " VALUES (?,?,?,?,?,?,?)",
         (agora(), usuario_atual(), acao, entidade, entidade_id, item_id, descricao))
+
+
+def registrar_arr(db, acao, entidade, entidade_id, _item_id, descricao):
+    """Histórico próprio do Arranchamento/QDAA (não toca no histórico do estoque)."""
+    db.execute(
+        "INSERT INTO arr_historico (quando, usuario, acao, entidade, entidade_id, descricao)"
+        " VALUES (?,?,?,?,?,?)",
+        (agora(), usuario_atual(), acao, entidade, entidade_id, descricao))
 
 
 # ============================================================================
@@ -1106,7 +1118,7 @@ def api_arranchamento_limpar():
     except ValueError as e:
         return erro(str(e))
     if db.execute("DELETE FROM arranchamento WHERE data = ?", (data,)).rowcount:
-        registrar(db, "EXCLUIR", "arranchamento", None, None, f"Apagou o arranchamento de {data_extenso(data)}")
+        registrar_arr(db, "EXCLUIR", "arranchamento", None, None, f"Apagou o arranchamento de {data_extenso(data)}")
     db.commit()
     return jsonify({"ok": True})
 
@@ -1138,7 +1150,7 @@ def api_arranchamento_periodo():
             d += timedelta(days=1)
         if not n:
             return erro("Nenhum dia do período coincide com os dias da semana escolhidos.")
-        registrar(db, "EDITAR", "arranchamento", None, None,
+        registrar_arr(db, "EDITAR", "arranchamento", None, None,
                   f"Aplicou o mesmo arranchamento a {n} dia(s), de {data_extenso(de)} a {data_extenso(ate)}")
         db.commit()
     except Exception:
@@ -1310,6 +1322,7 @@ def api_historico():
         limite = 1000
     rows = db.execute(
         "SELECT a.*, i.codigo FROM auditoria a LEFT JOIN itens i ON i.id = a.item_id"
+        " WHERE a.entidade NOT IN ('arranchamento', 'qdaa')"
         f" ORDER BY a.id DESC LIMIT {limite}").fetchall()
     return jsonify([dict(r) for r in rows])
 
@@ -1930,7 +1943,7 @@ def api_qdaa_dia_salvar():
             db.execute("INSERT INTO qdaa_dia (data, genero_id, fornecido, ef_alim, refeicoes) VALUES (?, ?, ?, ?, ?)",
                        (data, gid, forn, ef, refs))
             n += 1
-        registrar(db, "EDITAR", "qdaa", None, None, f"Mapas de gêneros de {data_extenso(data)}: {n} gênero(s) fornecido(s)")
+        registrar_arr(db, "EDITAR", "qdaa", None, None, f"Mapas de gêneros de {data_extenso(data)}: {n} gênero(s) fornecido(s)")
         db.commit()
     except Exception:
         db.rollback()
@@ -1978,7 +1991,7 @@ def api_qdaa_genero_novo():
     regra = c.get("regra", "A,J")
     db.execute("INSERT INTO qdaa_generos (tipo, nome, per_capita, unidade, regra, ordem) VALUES (?, ?, ?, ?, ?, ?)",
                (tipo, c["nome"], c.get("per_capita", 0.0), c.get("unidade", "kg"), regra, prox))
-    registrar(db, "CRIAR", "qdaa", None, None, f"Gênero {c['nome']} ({'QR' if tipo == 'QR' else 'subsistência'})")
+    registrar_arr(db, "CRIAR", "qdaa", None, None, f"Gênero {c['nome']} ({'QR' if tipo == 'QR' else 'subsistência'})")
     db.commit()
     return jsonify({"ok": True})
 
@@ -1991,7 +2004,7 @@ def api_qdaa_genero(gid):
         return erro("Gênero não encontrado.")
     if request.method == "DELETE":
         db.execute("UPDATE qdaa_generos SET ativo = 0 WHERE id = ?", (gid,))
-        registrar(db, "EXCLUIR", "qdaa", gid, None, f"Gênero {g['nome']} retirado da lista")
+        registrar_arr(db, "EXCLUIR", "qdaa", gid, None, f"Gênero {g['nome']} retirado da lista")
         db.commit()
         return jsonify({"ok": True})
     try:
@@ -2000,7 +2013,7 @@ def api_qdaa_genero(gid):
         return erro(str(e))
     if c:
         db.execute("UPDATE qdaa_generos SET " + ", ".join(f"{k} = ?" for k in c) + " WHERE id = ?", list(c.values()) + [gid])
-        registrar(db, "EDITAR", "qdaa", gid, None, f"Gênero {g['nome']}: " + ", ".join(f"{k} = {v}" for k, v in c.items()))
+        registrar_arr(db, "EDITAR", "qdaa", gid, None, f"Gênero {g['nome']}: " + ", ".join(f"{k} = {v}" for k, v in c.items()))
         db.commit()
     return jsonify({"ok": True})
 
@@ -2243,7 +2256,7 @@ def api_qdaa_saldo():
                 db.rollback()
                 return erro("Saldo fora do limite.")
             _upsert_saldo(db, mes, gid, v)
-        registrar(db, "EDITAR", "qdaa", None, None, f"Saldo do mês anterior para {rotulo_mes(mes)}")
+        registrar_arr(db, "EDITAR", "qdaa", None, None, f"Saldo do mês anterior para {rotulo_mes(mes)}")
         db.commit()
     except (ValueError, TypeError):
         db.rollback()
@@ -2261,7 +2274,7 @@ def api_qdaa_saldo_trazer():
     db = get_db()
     for f in fichas_mes(db, mes_anterior(mes))["fichas"]:
         _upsert_saldo(db, mes, f["g"]["id"], round(f["final"], 4))
-    registrar(db, "EDITAR", "qdaa", None, None, f"Saldo de {rotulo_mes(mes)} trazido do fim de {rotulo_mes(mes_anterior(mes))}")
+    registrar_arr(db, "EDITAR", "qdaa", None, None, f"Saldo de {rotulo_mes(mes)} trazido do fim de {rotulo_mes(mes_anterior(mes))}")
     db.commit()
     return jsonify({"ok": True})
 
@@ -2303,7 +2316,7 @@ def api_qdaa_guia_nova():
         gid_guia = cur.lastrowid
         for gid, q, lote, val in itens:
             db.execute("INSERT INTO qdaa_guia_itens (guia_id, genero_id, qtd, lote, validade) VALUES (?, ?, ?, ?, ?)", (gid_guia, gid, q, lote, val))
-        registrar(db, "CRIAR", "qdaa", gid_guia, None, f"Guia de fornecimento {nr} de {data_extenso(data)}: {len(itens)} item(ns)")
+        registrar_arr(db, "CRIAR", "qdaa", gid_guia, None, f"Guia de fornecimento {nr} de {data_extenso(data)}: {len(itens)} item(ns)")
         db.commit()
     except Exception:
         db.rollback()
@@ -2319,7 +2332,7 @@ def api_qdaa_guia_excluir(gid):
         return erro("Guia não encontrada.")
     db.execute("DELETE FROM qdaa_guia_itens WHERE guia_id = ?", (gid,))
     db.execute("DELETE FROM qdaa_guias WHERE id = ?", (gid,))
-    registrar(db, "EXCLUIR", "qdaa", gid, None, f"Guia de fornecimento {g['nr']} de {data_extenso(g['data'])}")
+    registrar_arr(db, "EXCLUIR", "qdaa", gid, None, f"Guia de fornecimento {g['nr']} de {data_extenso(g['data'])}")
     db.commit()
     return jsonify({"ok": True})
 
@@ -2340,7 +2353,7 @@ def api_qdaa_outro_novo():
         return erro("Gênero não encontrado.")
     db.execute("INSERT INTO qdaa_outros (data, genero_id, qtd, observacoes, usuario) VALUES (?, ?, ?, ?, ?)",
                (data, gid, q, txt(body.get("observacoes"), 200), usuario_atual()))
-    registrar(db, "CRIAR", "qdaa", None, None, f"Outra saída de {g['nome']} em {data_extenso(data)}: {q}")
+    registrar_arr(db, "CRIAR", "qdaa", None, None, f"Outra saída de {g['nome']} em {data_extenso(data)}: {q}")
     db.commit()
     return jsonify({"ok": True})
 
