@@ -19,9 +19,7 @@
 {% macro assinaturas() %}
     <p class="local">{{ sig.sig_local }}, {{ emitido }}.</p>
     <div class="assina">
-        <div><div class="linha">{{ sig.sig_aprov }}</div><div class="fn">{{ sig.sig_aprov_funcao }}</div></div>
-        <div><div class="linha">{{ sig.sig_fisc }}</div><div class="fn">{{ sig.sig_fisc_funcao }}</div></div>
-        {% if modo == 'mes' %}<div><div class="linha">{{ sig.sig_od }}</div><div class="fn">{{ sig.sig_od_funcao }}</div></div>{% endif %}
+        <div><div class="linha">{{ sig.sig_furriel }}</div><div class="fn">{{ sig.sig_furriel_funcao or 'Furriel' }}</div></div>
     </div>
 {% endmacro %}
 

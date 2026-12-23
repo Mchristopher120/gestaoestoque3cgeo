@@ -57,3 +57,4 @@ table.rt.mes th, table.rt.mes td { padding: 1px 3px; }
 .folha.paisagem .assina { margin-top: 8mm; }
 .folha.paisagem .assina .linha, .folha.paisagem .assina .fn { font-size: 10.5px; }
 @media print { .folha.paisagem { padding: 7mm 10mm; } }
+.assina > div:only-child { max-width: 90mm; flex: 0 1 90mm; }

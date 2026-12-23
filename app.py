@@ -894,6 +894,8 @@ SIG_PADRAO = {
     "sig_local": "Quartel em Olinda - PE",
     "sig_aprov": "Marcos Christopher de Sousa Martins – 1° TEN",
     "sig_aprov_funcao": "Aprovisionador",
+    "sig_furriel": "",
+    "sig_furriel_funcao": "Furriel",
     "sig_fisc": "",
     "sig_fisc_funcao": "Fiscal Administrativo",
     "sig_od": "",
