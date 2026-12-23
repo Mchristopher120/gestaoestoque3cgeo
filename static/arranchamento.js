@@ -150,7 +150,7 @@ $('formPeriodo').addEventListener('submit', async ev => {
 });
 
 // ---- assinaturas
-const SIG = { sig_local: 'sigLocal', sig_furriel: 'sigFurriel', sig_furriel_funcao: 'sigFurrielF', sig_aprov: 'sigAprov', sig_aprov_funcao: 'sigAprovF', sig_fisc: 'sigFisc', sig_fisc_funcao: 'sigFiscF', sig_od: 'sigOd', sig_od_funcao: 'sigOdF' };
+const SIG = { sig_local: 'sigLocal', sig_furriel: 'sigFurriel', sig_furriel_funcao: 'sigFurrielF', sig_ccap: 'sigCcap', sig_ccap_funcao: 'sigCcapF', sig_aprov: 'sigAprov', sig_aprov_funcao: 'sigAprovF', sig_fisc: 'sigFisc', sig_fisc_funcao: 'sigFiscF', sig_od: 'sigOd', sig_od_funcao: 'sigOdF' };
 async function carregarSig() {
     try {
         const r = await fetchJSON('/api/assinaturas');

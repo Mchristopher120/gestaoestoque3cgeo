@@ -896,6 +896,8 @@ SIG_PADRAO = {
     "sig_aprov_funcao": "Aprovisionador",
     "sig_furriel": "",
     "sig_furriel_funcao": "Furriel",
+    "sig_ccap": "",
+    "sig_ccap_funcao": "Comandante da CCAP",
     "sig_fisc": "",
     "sig_fisc_funcao": "Fiscal Administrativo",
     "sig_od": "",
